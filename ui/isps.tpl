@@ -94,5 +94,10 @@
     </div>
 </div>
 
+<div class="bs-callout bs-callout-info">
+    <h4>{Lang::T('About VLAN / ISP Profiles')}</h4>
+    <p>{Lang::T('These profiles appear in the Change VLAN dropdown on the ONU page. Use Tag mode with a VLAN ID (1–4094) for tagged services, or Transparent mode (no VLAN ID) for untagged/default traffic. Scope to one OLT or keep All OLTs.')}</p>
+</div>
+
 </div>
 {include file="sections/footer.tpl"}

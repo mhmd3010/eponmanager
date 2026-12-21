@@ -182,17 +182,17 @@ function epon_set_config(string $key, string $value): void
     $row->save();
 }
 
-function epon_is_admin(array $admin): bool
+function epon_is_admin(array|object $admin): bool
 {
     return in_array($admin['user_type'] ?? '', ['SuperAdmin', 'Admin'], true);
 }
 
-function epon_can_debug(array $admin): bool
+function epon_can_debug(array|object $admin): bool
 {
     return in_array($admin['user_type'] ?? '', ['SuperAdmin', 'Admin', 'Support'], true);
 }
 
-function epon_can_view(array $admin): bool
+function epon_can_view(array|object $admin): bool
 {
     return in_array($admin['user_type'] ?? '', ['SuperAdmin', 'Admin', 'Support', 'Report'], true);
 }

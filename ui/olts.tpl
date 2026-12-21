@@ -99,5 +99,10 @@
     </div>
 </div>
 
+<div class="bs-callout bs-callout-info">
+    <h4>{Lang::T('OLT Connection Tips')}</h4>
+    <p>{Lang::T('Add VSOL EPON OLTs (V1601E or V1600D) using Telnet (default port 23). Passwords are encrypted before saving, and sync always runs in read-only mode. Click Test after saving to verify login.')}</p>
+</div>
+
 </div>
 {include file="sections/footer.tpl"}

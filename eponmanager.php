@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.0.0');
+define('EPON_MANAGER_VERSION', '1.0.1');
 define('EPON_DB_VERSION', 1);
 define(
     'EPON_PLUGIN_DIR',
@@ -30,7 +30,8 @@ require_once EPON_PLUGIN_DIR . '/includes/drivers.php';
 require_once EPON_PLUGIN_DIR . '/includes/engine.php';
 require_once EPON_PLUGIN_DIR . '/controllers/admin.php';
 
-if (function_exists('register_menu')) {
+// Ultimate registers menus/routes from plugin.json; only register in PHP on Legacy.
+if (!function_exists('register_route') && function_exists('register_menu')) {
     register_menu(
         'EPON Manager',
         true,

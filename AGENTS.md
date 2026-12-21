@@ -17,7 +17,7 @@
 
 ## Dual Compatibility Rules (Ultimate + Legacy)
 - Keep the idempotency guard at top of `eponmanager.php`.
-- Always check `function_exists('register_route')` before calling it; fall back to `register_menu()`.
+- Always check `function_exists('register_route')` before calling it; only call `register_menu()` for the main sidebar entry when `!function_exists('register_route')` (otherwise Ultimate registers it twice from `plugin.json` + PHP).
 - Resolve plugin paths via `EPON_PLUGIN_DIR` and load Smarty templates explicitly from `EPON_PLUGIN_DIR . '/ui/*.tpl'`.
 - Do not introduce Composer dependencies; transport uses native `fsockopen()`.
 
@@ -38,10 +38,10 @@
 
 ## Versioning & Git Workflow
 - **Only commit on `dev`.** Never commit directly to `master` (merge `dev` → `master` on release only).
-- Maintain proper SemVer tagging (`vMAJOR.MINOR.PATCH`) and versioning on every release.
-- Keep `EPON_MANAGER_VERSION` (`eponmanager.php`) and `"version"` (`plugin.json`) identical on every release.
+- **Keep history clean:** squash follow-up/trial-and-error edits into the current unpushed commit instead of leaving tiny fragmented commits or separate `bump version` commits.
+- **Every release/fix batch gets its own version & tag:** bump `EPON_MANAGER_VERSION` (`eponmanager.php`) and `"version"` (`plugin.json`) together, update `CHANGELOG.md` under that version heading, commit once, and tag `vMAJOR.MINOR.PATCH` on `dev`.
 - Increment `EPON_DB_VERSION` and keep `epon_migrate_schema()` idempotent whenever adding/altering tables or columns.
-- **Commit messages:** short and human-like (e.g. `fix vlan check on offline onu`, `update docs and headers`).
+- **Commit messages:** short, consistent, human-like (e.g. `fix ultimate compatibility, callouts, and mobile nav (v1.0.1)`).
 - **`CHANGELOG.md`:** describe every change clearly in simple, human-like words.
 
 ## File Header Comment

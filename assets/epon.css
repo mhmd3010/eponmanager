@@ -20,12 +20,34 @@
     margin-block-end: 16px;
 }
 
+.epon-wrap .epon-nav-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block: 2px;
+}
+
+.epon-wrap .epon-nav-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.epon-wrap .epon-nav-tabs > .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
 .epon-wrap .epon-nav-meta {
     margin-inline-start: auto;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
 }
 
 .epon-wrap .epon-actions {
@@ -90,9 +112,27 @@
 
     .epon-wrap .btn {
         min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .epon-wrap .btn-xs {
+        min-height: 30px;
+    }
+
+    .epon-wrap .epon-nav {
+        gap: 6px;
+    }
+
+    .epon-wrap .epon-nav-tabs {
+        width: 100%;
     }
 
     .epon-wrap .epon-nav-meta {
+        width: 100%;
+        justify-content: space-between;
         margin-inline-start: 0;
     }
 }

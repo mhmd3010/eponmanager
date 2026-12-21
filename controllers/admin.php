@@ -19,7 +19,10 @@ function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): a
 {
     global $ui;
     _admin();
-    $admin = Admin::_info();
+    $adminObj = Admin::_info();
+    $admin = (is_object($adminObj) && method_exists($adminObj, 'as_array'))
+        ? $adminObj->as_array()
+        : (array) $adminObj;
 
     if ($requireAdmin && !epon_is_admin($admin)) {
         _alert(Lang::T('You do not have permission to access this page'), 'danger', 'plugin/eponmanager');
@@ -41,7 +44,9 @@ function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): a
     $ui->assign('epon_open_alerts', epon_open_alerts_count());
     $ui->assign('epon_update', epon_is_admin($admin) ? epon_check_update(false) : null);
 
-    $cssUrl = rtrim(APP_URL, '/') . '/system/plugin/eponmanager/assets/epon.css?v=' . EPON_MANAGER_VERSION;
+    $cssPath = EPON_PLUGIN_DIR . '/assets/epon.css';
+    $cssVer = is_file($cssPath) ? (string) filemtime($cssPath) : EPON_MANAGER_VERSION;
+    $cssUrl = rtrim(APP_URL, '/') . '/system/plugin/eponmanager/assets/epon.css?v=' . $cssVer;
     $ui->assign('epon_css_url', $cssUrl);
 
     return $admin;

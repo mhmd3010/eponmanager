@@ -2,6 +2,17 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+- Removed duplicate "EPON Manager" sidebar entry on PHPNuxBill Ultimate (now registered from `plugin.json` on Ultimate and via `register_menu()` on Legacy only).
+- Fixed crash when opening EPON Manager because `Admin::_info()` returns an `ORM` object instead of a plain array.
+- Made the mobile navigation bar a clean single-row scrollable strip with a tidy version/update row underneath instead of wrapping into 3 rows.
+- Updated CSS cache-busting to use `filemtime()` so style changes load immediately.
+
+### Changed
+- Added short core-style info boxes (`bs-callout bs-callout-info`) at the bottom of the OLTs, VLANs, and ONUs pages to match `Network → Routers`.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added
@@ -19,5 +30,5 @@ Simple notes on what changed in each version of **EPONManager**.
 
 ### Changed
 - Matched `README.md` layout and badges to `oltman`.
-- Added PHPNuxBill and Mahmud author headers to all PHP files.
-- Updated `AGENTS.md` with dev-only commit, tagging, and simple changelog rules.
+- Added PHPNuxBill and Mahmud author headers (with `Bismillahir Rahmanir Rahim`) to all PHP files.
+- Updated `AGENTS.md` with dev-only commit, tagging, versioning, and simple changelog rules.

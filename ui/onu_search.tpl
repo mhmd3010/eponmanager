@@ -94,5 +94,10 @@
     </div>
 </div>
 
+<div class="bs-callout bs-callout-info">
+    <h4>{Lang::T('Search & Signal Guide')}</h4>
+    <p>{Lang::T('Search by full or partial ONU MAC, connected router MAC (aabb, aabbcc, or aa:bb:cc), or description. Rx signal levels: Good (-10 to -24 dBm), Warn (-24 to -26 or -7 to -10 dBm), Weak (below -26 or above -7 dBm).')}</p>
+</div>
+
 </div>
 {include file="sections/footer.tpl"}
