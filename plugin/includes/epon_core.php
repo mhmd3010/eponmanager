@@ -408,7 +408,11 @@ function epon_check_update(bool $force = false): array
     $latest = (string) ($config['epon_latest_version'] ?? '');
 
     if ($force || $checkedAt === 0 || ($now - $checkedAt) >= 21600) {
-        $ctx = stream_context_create(['http' => ['timeout' => 4, 'user_agent' => 'EPONManager/' . EPON_MANAGER_VERSION]]);
+        $ctx = stream_context_create(['http' => [
+            'timeout' => 2,
+            'ignore_errors' => true,
+            'user_agent' => 'EPONManager/' . EPON_MANAGER_VERSION,
+        ]]);
         $body = @file_get_contents(EPON_UPDATE_URL, false, $ctx);
         if (is_string($body) && $body !== '') {
             $json = json_decode($body, true);
@@ -437,11 +441,13 @@ function epon_check_update(bool $force = false): array
     ];
 }
 
+/**
+ * Dedicated plugin CSRF token so POSTs are always protected on both Ultimate
+ * and Legacy (even if global csrf_enabled is off, and unaffected by Legacy's
+ * Csrf::generateAndStoreToken() rotating the token on every call).
+ */
 function epon_csrf_token(): string
 {
-    if (class_exists('Csrf')) {
-        return (string) Csrf::generateAndStoreToken();
-    }
     if (empty($_SESSION['epon_csrf'])) {
         $_SESSION['epon_csrf'] = bin2hex(random_bytes(16));
     }
@@ -450,10 +456,17 @@ function epon_csrf_token(): string
 
 function epon_verify_csrf(string $token): bool
 {
-    if (class_exists('Csrf')) {
-        return (bool) Csrf::check($token);
+    return $token !== '' && isset($_SESSION['epon_csrf']) && hash_equals((string) $_SESSION['epon_csrf'], $token);
+}
+
+function epon_url(string $route, array $params = []): string
+{
+    $base = U . $route;
+    if ($params === []) {
+        return $base;
     }
-    return isset($_SESSION['epon_csrf']) && hash_equals((string) $_SESSION['epon_csrf'], $token);
+    $sep = str_contains($base, '?') ? '&' : '?';
+    return $base . $sep . http_build_query($params);
 }
 
 function epon_client_ip(): string

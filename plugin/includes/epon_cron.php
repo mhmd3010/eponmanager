@@ -11,7 +11,8 @@
  *  Telegram: https://t.me/mhmd_3010
  *
  *  CLI sync worker. Example cron (every 5 min):
- *  0,5,10,15,20,25,30,35,40,45,50,55 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/cron_epon.php >> /var/log/epon_sync.log 2>&1
+ *  Legacy flat:     0,5,10,15,20,25,30,35,40,45,50,55 * * * * php /path/to/phpnuxbill/system/plugin/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1
+ *  Ultimate folder: 0,5,10,15,20,25,30,35,40,45,50,55 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1
  **/
 
 if (PHP_SAPI !== 'cli') {
@@ -19,7 +20,7 @@ if (PHP_SAPI !== 'cli') {
     exit("CLI only.\n");
 }
 
-$root = dirname(__DIR__, 3);
+$root = is_file(dirname(__DIR__, 4) . '/init.php') ? dirname(__DIR__, 4) : dirname(__DIR__, 3);
 if (!file_exists($root . '/init.php')) {
     fwrite(STDERR, "Could not locate PHPNuxBill init.php at {$root}/init.php\n");
     exit(1);
@@ -27,7 +28,7 @@ if (!file_exists($root . '/init.php')) {
 
 require_once $root . '/init.php';
 if (!defined('EPON_MANAGER_VERSION')) {
-    require_once __DIR__ . '/eponmanager.php';
+    require_once dirname(__DIR__) . '/eponmanager.php';
 }
 
 epon_migrate_schema();

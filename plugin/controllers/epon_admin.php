@@ -46,7 +46,8 @@ function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): a
 
     $cssPath = EPON_PLUGIN_DIR . '/assets/epon.css';
     $cssVer = is_file($cssPath) ? (string) filemtime($cssPath) : EPON_MANAGER_VERSION;
-    $cssUrl = rtrim(APP_URL, '/') . '/system/plugin/eponmanager/assets/epon.css?v=' . $cssVer;
+    $relDir = basename(EPON_PLUGIN_DIR) === 'plugin' ? '' : basename(EPON_PLUGIN_DIR) . '/';
+    $cssUrl = rtrim(APP_URL, '/') . '/system/plugin/' . $relDir . 'assets/epon.css?v=' . $cssVer;
     $ui->assign('epon_css_url', $cssUrl);
 
     return $admin;
@@ -55,18 +56,18 @@ function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): a
 function epon_render(string $template): void
 {
     global $ui;
-    $ui->assign('epon_nav_tpl', EPON_PLUGIN_DIR . '/ui/_nav.tpl');
-    $ui->display(EPON_PLUGIN_DIR . '/ui/' . $template);
+    $ui->assign('epon_nav_tpl', EPON_PLUGIN_DIR . '/ui/eponmanager/_nav.tpl');
+    $ui->display(EPON_PLUGIN_DIR . '/ui/eponmanager/' . $template);
 }
 
-function epon_require_post_csrf(string $redirect): void
+function epon_require_post_csrf(string $redirectUrl): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-        r2(U . $redirect, 'e', Lang::T('Invalid request method.'));
+        r2($redirectUrl, 'e', Lang::T('Invalid request method.'));
         exit;
     }
     if (!epon_verify_csrf((string) ($_POST['csrf_token'] ?? ''))) {
-        r2(U . $redirect, 'e', Lang::T('Security token expired. Please try again.'));
+        r2($redirectUrl, 'e', Lang::T('Security token expired. Please try again.'));
         exit;
     }
 }
@@ -117,7 +118,7 @@ function eponmanager_olts(): void
     $pdo = ORM::get_db();
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        epon_require_post_csrf('plugin/eponmanager_olts');
+        epon_require_post_csrf(epon_url('plugin/eponmanager_olts'));
         $action = (string) ($_POST['action'] ?? '');
 
         if ($action === 'delete') {
@@ -280,9 +281,10 @@ function eponmanager_onu(): void
     }
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        epon_require_post_csrf('plugin/eponmanager_onu&id=' . $id);
+        $onuUrl = epon_url('plugin/eponmanager_onu', ['id' => $id]);
+        epon_require_post_csrf($onuUrl);
         if (!epon_can_debug($admin)) {
-            r2(U . 'plugin/eponmanager_onu&id=' . $id, 'e', Lang::T('Your role is read-only.'));
+            r2($onuUrl, 'e', Lang::T('Your role is read-only.'));
             exit;
         }
 
@@ -296,29 +298,29 @@ function eponmanager_onu(): void
             if ($action === 'change_vlan') {
                 $res = $actions->changeVlan($id, (int) ($_POST['isp_id'] ?? 0), $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'VLAN updated and verified.' : ('VLAN change failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2(U . 'plugin/eponmanager_onu&id=' . $id, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
                 exit;
             }
             if ($action === 'update_description') {
                 $res = $actions->updateDescription($id, (string) ($_POST['description'] ?? ''), $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'Description updated.' : ('Update failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2(U . 'plugin/eponmanager_onu&id=' . $id, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
                 exit;
             }
             if ($action === 'reboot_onu') {
                 $res = $actions->rebootOnu($id, $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'ONU reboot command sent.' : ('Reboot failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2(U . 'plugin/eponmanager_onu&id=' . $id, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
                 exit;
             }
             if ($action === 'clear_mac') {
                 $res = $actions->clearOnuMac($id, $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'Learned MAC addresses cleared.' : ('Clear MAC failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2(U . 'plugin/eponmanager_onu&id=' . $id, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
                 exit;
             }
         } catch (Throwable $e) {
-            r2(U . 'plugin/eponmanager_onu&id=' . $id, 'e', $e->getMessage());
+            r2($onuUrl, 'e', $e->getMessage());
             exit;
         }
     }
@@ -400,7 +402,7 @@ function eponmanager_isps(): void
     $pdo = ORM::get_db();
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        epon_require_post_csrf('plugin/eponmanager_isps');
+        epon_require_post_csrf(epon_url('plugin/eponmanager_isps'));
         $action = (string) ($_POST['action'] ?? '');
 
         if ($action === 'delete') {
@@ -454,7 +456,11 @@ function eponmanager_alerts(): void
     $pdo = ORM::get_db();
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        epon_require_post_csrf('plugin/eponmanager_alerts');
+        epon_require_post_csrf(epon_url('plugin/eponmanager_alerts'));
+        if (!epon_can_debug($admin)) {
+            r2(epon_url('plugin/eponmanager_alerts'), 'e', Lang::T('Your role is read-only.'));
+            exit;
+        }
         $id = (int) ($_POST['id'] ?? 0);
         if ($id > 0) {
             $pdo->prepare('UPDATE tbl_epon_events SET acked_by = ?, acked_at = ? WHERE id = ?')
@@ -510,7 +516,7 @@ function eponmanager_logs(): void
 function eponmanager_sync(): void
 {
     epon_boot_ui(Lang::T('Sync OLT'), 'dashboard', true);
-    epon_require_post_csrf('plugin/eponmanager');
+    epon_require_post_csrf(epon_url('plugin/eponmanager'));
 
     $oltId = (int) ($_POST['olt_id'] ?? 0);
     $pdo = ORM::get_db();

@@ -15,20 +15,20 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.0.1');
+define('EPON_MANAGER_VERSION', '1.0.2');
 define('EPON_DB_VERSION', 1);
 define(
     'EPON_PLUGIN_DIR',
     is_dir(__DIR__ . '/eponmanager') ? __DIR__ . '/eponmanager' : __DIR__
 );
 define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
-define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/plugin.json');
+define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/plugin/plugin.json');
 
-require_once EPON_PLUGIN_DIR . '/includes/core.php';
-require_once EPON_PLUGIN_DIR . '/includes/transport.php';
-require_once EPON_PLUGIN_DIR . '/includes/drivers.php';
-require_once EPON_PLUGIN_DIR . '/includes/engine.php';
-require_once EPON_PLUGIN_DIR . '/controllers/admin.php';
+require_once EPON_PLUGIN_DIR . '/includes/epon_core.php';
+require_once EPON_PLUGIN_DIR . '/includes/epon_transport.php';
+require_once EPON_PLUGIN_DIR . '/includes/epon_drivers.php';
+require_once EPON_PLUGIN_DIR . '/includes/epon_engine.php';
+require_once EPON_PLUGIN_DIR . '/controllers/epon_admin.php';
 
 // Ultimate registers menus/routes from plugin.json; only register in PHP on Legacy.
 if (!function_exists('register_route') && function_exists('register_menu')) {

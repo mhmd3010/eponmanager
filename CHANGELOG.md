@@ -2,6 +2,22 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.0.2] - 2026-12-21
+
+### Security
+- Switched to a dedicated session CSRF token so forms are always protected on both Legacy and Ultimate (even when global `csrf_enabled` is off, and unaffected by Legacy rotating its CSRF token on every request).
+- Restricted alert acknowledge (`POST`) to `SuperAdmin`, `Admin`, and `Support` (keeping `Report` strictly read-only) and hid the Ack button for read-only users.
+
+### Changed
+- Reorganized plugin files into `plugin/` so **both** Legacy (`pluginmanager.php` GitHub URL & ZIP) and Ultimate (`ExtensionInstaller.php` native Folder plugin) install straight from `https://github.com/mhmd3010/eponmanager`.
+- Moved cron script to `plugin/includes/epon_cron.php` and removed `install.php` / `uninstall.php` so Legacy's `glob('system/plugin/*.php')` only ever auto-loads `eponmanager.php`.
+- Namespaced internal files (`includes/epon_*.php`, `controllers/epon_admin.php`, `ui/eponmanager/*.tpl`) so Legacy flat installs in `system/plugin/` never clash with other plugins like `dataUsage`.
+
+### Fixed
+- Made CSS URL and `epon_cron.php` locate PHPNuxBill dynamically so both flat Legacy installs (`system/plugin/`) and Ultimate folder installs (`system/plugin/eponmanager/`) work with zero path errors.
+- Added `epon_url()` helper so redirect URLs with query parameters work safely whether URL rewriting is enabled or not.
+- Lowered update-check HTTP timeout to 2 seconds so offline servers don't stall admin pages.
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed

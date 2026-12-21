@@ -55,27 +55,22 @@
 
 ## Quick Start
 
-### PHPNuxBill Ultimate
-Copy the `eponmanager/` folder into `system/plugin/`:
+### Install via Plugin Manager / Marketplace (Recommended)
+Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** (Legacy) or **Marketplace** (Ultimate) — or upload the repo ZIP.
 
-```bash
-cp -r eponmanager /path/to/ultimate/system/plugin/
-```
+- **Legacy PHPNuxBill:** Automatically copies `plugin/` into `system/plugin/` with uniquely named files (`epon_*.php`, `ui/eponmanager/*.tpl`, `assets/epon.css`) so it never clashes with other plugins like `dataUsage`.
+- **PHPNuxBill Ultimate:** Automatically detects `plugin/plugin.json` and installs natively as a Folder plugin (`system/plugin/eponmanager/`).
 
-Tables are created automatically on first load (or via `install.php`).
-
-### Legacy PHPNuxBill
-Copy `eponmanager/` into `system/plugin/eponmanager/` and add a 2-line loader at `system/plugin/eponmanager.php`:
-
-```php
-<?php
-require_once __DIR__ . '/eponmanager/eponmanager.php';
-```
+Tables are created automatically on first load.
 
 ### Enable Scheduled Sync (Every 5 Minutes)
 
 ```cron
-*/5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/cron_epon.php >> /var/log/epon_sync.log 2>&1
+# Legacy flat install:
+*/5 * * * * php /path/to/phpnuxbill/system/plugin/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1
+
+# Ultimate folder install:
+*/5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1
 ```
 
 ---

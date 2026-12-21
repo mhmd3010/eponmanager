@@ -41,7 +41,7 @@
                             {else}<span class="label label-warning">Open</span>{/if}
                         </td>
                         <td class="text-right">
-                            {if !$ev.acked_at && !$ev.resolved_at}
+                            {if $epon_can_debug && !$ev.acked_at && !$ev.resolved_at}
                                 <form method="post" action="{$_url}plugin/eponmanager_alerts" style="display:inline">
                                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                                     <input type="hidden" name="id" value="{$ev.id}">
