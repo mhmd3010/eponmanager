@@ -17,7 +17,7 @@
                 </h3>
                 <div class="box-tools pull-right">
                     <a href="{$_url}plugin/eponmanager_onu&id={$onu.id}&refresh=1" class="btn btn-sm btn-primary">
-                        <i class="fa fa-refresh" aria-hidden="true"></i> {Lang::T('Refresh Live')}
+                        <i class="fa fa-refresh" aria-hidden="true"></i> {Lang::T('Refresh')}
                     </a>
                 </div>
             </div>
@@ -45,7 +45,7 @@
                         {elseif $onu.vlan_mode eq 'tag'}
                             <span class="label label-primary">Tag · PVID {$onu.pvid} (Pri {$onu.pri|default:0})</span>
                         {else}
-                            <span class="text-muted">— ({Lang::T('click Refresh Live')})</span>
+                            <span class="text-muted">— ({Lang::T('click Refresh')})</span>
                         {/if}
                     </dd>
                 </dl>
@@ -104,14 +104,14 @@
         <div class="box box-warning">
             <div class="box-header with-border"><h3 class="box-title">{Lang::T('Support Actions')}</h3></div>
             <div class="box-body">
-                <form method="post" action="{$_url}plugin/eponmanager_onu" class="form-group">
+                <form method="post" action="{$_url}plugin/eponmanager_onu" style="margin-block-end:16px">
                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                     <input type="hidden" name="id" value="{$onu.id}">
                     <input type="hidden" name="action" value="change_vlan">
-                    <label for="epon-isp">{Lang::T('Change VLAN / ISP')}</label>
+                    <label for="epon-isp">{Lang::T('VLAN')}</label>
                     <div class="input-group">
                         <select id="epon-isp" name="isp_id" class="form-control" required>
-                            <option value="">{Lang::T('Select VLAN profile…')}</option>
+                            <option value="">{Lang::T('Select VLAN…')}</option>
                             {foreach $isps as $isp}
                                 <option value="{$isp.id}">
                                     {$isp.name|escape} ({if $isp.mode eq 'transparent'}Transparent{else}Tag {$isp.vlan_id} Pri {$isp.pri}{/if})
@@ -124,26 +124,20 @@
                             </button>
                         </span>
                     </div>
-                    <p class="help-block">{Lang::T('Verifies live after change and auto-restores previous VLAN on mismatch.')}</p>
                 </form>
 
-                <hr>
-
-                <form method="post" action="{$_url}plugin/eponmanager_onu" class="form-group">
+                <form method="post" action="{$_url}plugin/eponmanager_onu" style="margin-block-end:16px">
                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                     <input type="hidden" name="id" value="{$onu.id}">
                     <input type="hidden" name="action" value="update_description">
-                    <label for="epon-desc">{Lang::T('Edit ONU Description')}</label>
+                    <label for="epon-desc">{Lang::T('Description')}</label>
                     <div class="input-group">
                         <input id="epon-desc" type="text" name="description" value="{$onu.description|default:''|escape}" class="form-control" maxlength="32" pattern="[A-Za-z0-9._@\-]+" required>
                         <span class="input-group-btn">
                             <button type="submit" class="btn btn-default">{Lang::T('Save')}</button>
                         </span>
                     </div>
-                    <p class="help-block">{Lang::T('1–32 ASCII chars: letters, numbers, ., _, @, - (no spaces).')}</p>
                 </form>
-
-                <hr>
 
                 <div class="epon-actions">
                     <form method="post" action="{$_url}plugin/eponmanager_onu">

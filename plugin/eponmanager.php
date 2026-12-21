@@ -1344,19 +1344,31 @@ final class EponVsolDriver
         return $merged;
     }
 
-    /** @return array{rtt_tq: ?int, opm_diag: array<string, ?float>, vlan: array{mode: string, pvid: ?int, pri: ?int}, connected_macs: list<string>} */
+    /** @return array{rtt_tq: ?int, opm_diag: array<string, ?float>, vlan: array{mode: string, pvid: ?int, pri: ?int}, connected_macs: list<string>, connected_devices: list<array{mac: string, vlan: int}>, status_row: ?array<string, mixed>} */
     public function fetchOnuLive(int $pon, int $onu): array
     {
         $this->assertPonAndOnu($pon, $onu);
         $this->transport->exec('configure terminal');
-        $this->transport->exec(sprintf('interface epon 0/%d', $pon));
+        $statusRow = null;
         try {
-            $rttRaw = $this->transport->exec(sprintf('show onu %d rtt', $onu));
-            $opmRaw = $this->transport->exec(sprintf('show onu %d ctc opm_diag', $onu));
-            $vlanRaw = $this->transport->exec(sprintf('show onu %d ctc eth 1 vlan', $onu));
-            $macRaw = $this->transport->exec(sprintf('show onu %d mac-address-table', $onu));
+            $statusAllRaw = $this->transport->exec('show onu status all');
+            try {
+                $statusMap = $this->parser->parseStatusAll($statusAllRaw);
+                $statusRow = $statusMap[sprintf('EPON0/%d:%d', $pon, $onu)] ?? null;
+            } catch (Throwable) {
+                $statusRow = null;
+            }
+
+            $this->transport->exec(sprintf('interface epon 0/%d', $pon));
+            try {
+                $rttRaw = $this->transport->exec(sprintf('show onu %d rtt', $onu));
+                $opmRaw = $this->transport->exec(sprintf('show onu %d ctc opm_diag', $onu));
+                $vlanRaw = $this->transport->exec(sprintf('show onu %d ctc eth 1 vlan', $onu));
+                $macRaw = $this->transport->exec(sprintf('show onu %d mac-address-table', $onu));
+            } finally {
+                $this->transport->exec('exit');
+            }
         } finally {
-            $this->transport->exec('exit');
             $this->transport->exec('exit');
         }
 
@@ -1375,6 +1387,7 @@ final class EponVsolDriver
             'vlan' => $vlan,
             'connected_macs' => $macs,
             'connected_devices' => $devices,
+            'status_row' => $statusRow,
         ];
     }
 
@@ -2658,24 +2671,53 @@ function eponmanager_onu(): void
             });
             $opm = $live['opm_diag'];
             $vlan = $live['vlan'];
+            $statusRow = $live['status_row'] ?? null;
             $conn = $live['connected_macs'];
             $devices = $live['connected_devices'] ?? [];
             $connStr = $conn !== [] ? implode(', ', $conn) : null;
             $connNorm = $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null;
             $devicesJson = $devices !== [] ? json_encode($devices) : null;
+            $nowDt = date('Y-m-d H:i:s');
 
-            $pdo->prepare(
-                'UPDATE tbl_epon_onus SET
-                    rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
-                    temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
-                    vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
-                    connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?
-                 WHERE id = ?'
-            )->execute([
-                $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
-                $vlan['mode'], $vlan['pvid'], $vlan['pri'], date('Y-m-d H:i:s'),
-                $connStr, $connNorm, $devicesJson, $id,
-            ]);
+            if (is_array($statusRow)) {
+                $pdo->prepare(
+                    'UPDATE tbl_epon_onus SET
+                        status = ?, distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END,
+                        uptime_sec = ?, last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
+                        rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
+                        temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
+                        vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
+                        connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?,
+                        last_seen = ?
+                     WHERE id = ?'
+                )->execute([
+                    epon_utf8_nn((string) $statusRow['status']),
+                    (int) $statusRow['distance_m'], (int) $statusRow['distance_m'],
+                    (int) $statusRow['uptime_sec'],
+                    !empty($statusRow['last_reg_at']) ? str_replace('/', '-', (string) $statusRow['last_reg_at']) : null,
+                    !empty($statusRow['last_dereg_at']) ? str_replace('/', '-', (string) $statusRow['last_dereg_at']) : null,
+                    epon_utf8($statusRow['last_dereg_reason'] ?? null),
+                    $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
+                    $vlan['mode'], $vlan['pvid'], $vlan['pri'], $nowDt,
+                    $connStr, $connNorm, $devicesJson,
+                    $nowDt, $id,
+                ]);
+            } else {
+                $pdo->prepare(
+                    'UPDATE tbl_epon_onus SET
+                        rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
+                        temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
+                        vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
+                        connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?,
+                        last_seen = ?
+                     WHERE id = ?'
+                )->execute([
+                    $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
+                    $vlan['mode'], $vlan['pvid'], $vlan['pri'], $nowDt,
+                    $connStr, $connNorm, $devicesJson,
+                    $nowDt, $id,
+                ]);
+            }
 
             $stmt->execute([$id]);
             $onu = $stmt->fetch(PDO::FETCH_ASSOC);
