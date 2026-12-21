@@ -355,6 +355,28 @@ function epon_format_uptime(int $seconds): string
     return "{$mins}m";
 }
 
+function epon_time_ago(?string $datetime): string
+{
+    if ($datetime === null || $datetime === '') {
+        return 'Never';
+    }
+    $ts = strtotime($datetime);
+    if ($ts === false) {
+        return $datetime;
+    }
+    $diff = max(0, time() - $ts);
+    if ($diff < 60) {
+        return "{$diff}s ago";
+    }
+    if ($diff < 3600) {
+        return intdiv($diff, 60) . 'm ago';
+    }
+    if ($diff < 86400) {
+        return intdiv($diff, 3600) . 'h ago';
+    }
+    return intdiv($diff, 86400) . 'd ago';
+}
+
 function epon_audit_log(
     PDO $pdo,
     int $userId,

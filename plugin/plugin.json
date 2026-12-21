@@ -1,7 +1,7 @@
 {
   "name": "EPONManager",
   "slug": "eponmanager",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "Manage VSOL EPON OLTs and ONUs from PHPNuxBill: read-only sync, MAC search, live optical diagnostics, VLAN change with auto-rollback, description edit, ONU reboot, alerts, and audit log.",
   "author": "Mahmud",
   "url": "https://t.me/mhmd_3010",
@@ -19,7 +19,8 @@
     { "function": "eponmanager_alerts", "access": "admin" },
     { "function": "eponmanager_logs", "access": "admin" },
     { "function": "eponmanager_sync", "access": "admin" },
-    { "function": "eponmanager_update_check", "access": "admin" }
+    { "function": "eponmanager_update_check", "access": "admin" },
+    { "function": "eponmanager_settings", "access": "admin" }
   ],
   "menus": [
     {

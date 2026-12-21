@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.0.4');
+define('EPON_MANAGER_VERSION', '1.1.0');
 define('EPON_DB_VERSION', 1);
 define(
     'EPON_PLUGIN_DIR',
@@ -53,6 +53,7 @@ $eponRoutes = [
     'eponmanager_logs',
     'eponmanager_sync',
     'eponmanager_update_check',
+    'eponmanager_settings',
 ];
 foreach ($eponRoutes as $fn) {
     if (function_exists('register_route')) {

@@ -2,6 +2,15 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- Added a dedicated **Settings** page (`eponmanager_settings`, admin-only) with installed/latest version info, **Check for Updates**, ready-to-copy cron command, and **Last Sync** status (`Xs / Xm / Xh ago`) per OLT.
+- Added `epon_time_ago()` helper for human-friendly sync timestamps.
+
+### Changed
+- Moved the version badge, **Update Check** button, and cron command out of the navigation bar and OLTs page so daily pages stay clean and focused.
+
 ## [1.0.4] - 2026-12-21
 
 ### Fixed

@@ -24,14 +24,8 @@
                 <a href="{$_url}plugin/eponmanager_logs" class="btn btn-sm {if $epon_tab eq 'logs'}btn-primary{else}btn-default{/if}">
                     <i class="fa fa-list-alt" aria-hidden="true"></i> {Lang::T('Logs')}
                 </a>
-            {/if}
-        </div>
-
-        <div class="epon-nav-meta">
-            <span class="label label-default epon-num">v{$epon_version}</span>
-            {if $epon_is_admin}
-                <a href="{$_url}plugin/eponmanager_update_check" class="btn btn-xs btn-default" title="{Lang::T('Check for updates')}">
-                    <i class="fa fa-refresh" aria-hidden="true"></i> {Lang::T('Update Check')}
+                <a href="{$_url}plugin/eponmanager_settings" class="btn btn-sm {if $epon_tab eq 'settings'}btn-primary{else}btn-default{/if}">
+                    <i class="fa fa-cog" aria-hidden="true"></i> {Lang::T('Settings')}
                 </a>
             {/if}
         </div>

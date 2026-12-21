@@ -537,16 +537,44 @@ function eponmanager_sync(): void
     r2(U . 'plugin/eponmanager', $res['ok'] ? 's' : 'e', $msg);
 }
 
+function eponmanager_settings(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('EPON Settings'), 'settings', true);
+    $pdo = ORM::get_db();
+
+    $olts = $pdo->query(
+        'SELECT id, name, model, status, last_sync_at FROM tbl_epon_olts ORDER BY id ASC'
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $latestSync = null;
+    foreach ($olts as &$olt) {
+        $olt['last_sync_ago'] = epon_time_ago($olt['last_sync_at'] ?? null);
+        if (!empty($olt['last_sync_at']) && ($latestSync === null || strcmp((string) $olt['last_sync_at'], $latestSync) > 0)) {
+            $latestSync = (string) $olt['last_sync_at'];
+        }
+    }
+    unset($olt);
+
+    $ui->assign('olts', $olts);
+    $ui->assign('latest_sync_at', $latestSync);
+    $ui->assign('latest_sync_ago', epon_time_ago($latestSync));
+    $ui->assign('update_info', epon_check_update(false));
+    $ui->assign('db_version', EPON_DB_VERSION);
+    $ui->assign('cron_script', EPON_PLUGIN_DIR . '/includes/epon_cron.php');
+    epon_render('settings.tpl');
+}
+
 function eponmanager_update_check(): void
 {
-    epon_boot_ui(Lang::T('Update Check'), 'dashboard', true);
+    epon_boot_ui(Lang::T('Update Check'), 'settings', true);
     $info = epon_check_update(true);
     if (!$info['ok']) {
-        r2(epon_url('plugin/eponmanager'), 'e', "Could not check for updates: {$info['error']}");
+        r2(epon_url('plugin/eponmanager_settings'), 'e', "Could not check for updates: {$info['error']}");
         return;
     }
     $msg = $info['available']
         ? "Update available: v{$info['latest']} (current v{$info['current']})."
         : "EPONManager is up to date (v{$info['current']}).";
-    r2(epon_url('plugin/eponmanager'), 's', $msg);
+    r2(epon_url('plugin/eponmanager_settings'), 's', $msg);
 }
