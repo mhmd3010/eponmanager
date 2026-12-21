@@ -31,7 +31,7 @@
                             <span class="label label-danger"><i class="fa fa-circle-o" aria-hidden="true"></i> Offline</span>
                         {/if}
                     </dd>
-                    <dt>{Lang::T('MAC')}</dt><dd class="epon-mono">{$onu.mac|escape}</dd>
+                    <dt>{Lang::T('ONU MAC')}</dt><dd class="epon-mono">{$onu.mac|escape}</dd>
                     <dt>{Lang::T('Description')}</dt><dd>{$onu.description|default:'—'|escape}</dd>
                     <dt>{Lang::T('Vendor / Model')}</dt><dd>{$onu.vendor|default:'—'|escape} {$onu.model|default:''|escape} {if $onu.type}({$onu.type|escape}){/if}</dd>
                     <dt>{Lang::T('FW / HW')}</dt><dd class="epon-num">{$onu.sw_ver|default:'—'|escape} / {$onu.hw_ver|default:'—'|escape}</dd>

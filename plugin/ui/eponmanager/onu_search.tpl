@@ -53,7 +53,7 @@
                 <tr>
                     <th>{Lang::T('ONU ID')}</th>
                     <th>{Lang::T('Description')}</th>
-                    <th>{Lang::T('MAC Address')}</th>
+                    <th>{Lang::T('ONU MAC')}</th>
                     <th>{Lang::T('Status')}</th>
                     <th class="text-right">{Lang::T('Distance / Uptime')}</th>
                     <th class="text-right epon-col-fit">{Lang::T('Action')}</th>
