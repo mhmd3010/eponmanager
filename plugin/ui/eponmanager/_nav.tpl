@@ -147,8 +147,9 @@
 }
 
 .epon-wrap .epon-table > tbody > tr > td {
-    padding: 12px 14px;
+    padding: 10px 14px;
     vertical-align: middle;
+    white-space: nowrap;
 }
 
 .epon-wrap .epon-onu-primary {

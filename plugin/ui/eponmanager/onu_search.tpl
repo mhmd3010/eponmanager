@@ -55,19 +55,18 @@
                     <th>{Lang::T('Description')}</th>
                     <th>{Lang::T('ONU MAC')}</th>
                     <th>{Lang::T('Status')}</th>
-                    <th class="text-right">{Lang::T('Distance / Uptime')}</th>
+                    <th class="text-right">{Lang::T('Distance')}</th>
+                    <th class="text-right">{Lang::T('Uptime')}</th>
                     <th class="text-right epon-col-fit">{Lang::T('Action')}</th>
                 </tr>
             </thead>
             <tbody>
                 {foreach $onus as $row}
                     <tr>
-                        <td class="epon-num" style="white-space:nowrap">
+                        <td class="epon-num">
                             <strong>{$row.olt_name|escape}</strong> <span class="text-muted">· PON {$row.pon}:{$row.onu_id}</span>
                         </td>
-                        <td class="epon-truncate" title="{$row.description|default:''|escape}">
-                            {$row.description|default:'—'|escape}
-                        </td>
+                        <td>{$row.description|default:'—'|escape}</td>
                         <td class="epon-mono">{$row.mac|escape}</td>
                         <td>
                             {if $row.status eq 'online'}
@@ -76,10 +75,8 @@
                                 <strong class="text-red">Offline</strong>
                             {/if}
                         </td>
-                        <td class="text-right epon-num">
-                            <div>{$row.distance_m} m</div>
-                            <div class="epon-onu-sub text-muted">{$row.uptime_human}</div>
-                        </td>
+                        <td class="text-right epon-num">{$row.distance_m} m</td>
+                        <td class="text-right epon-num text-muted">{$row.uptime_human}</td>
                         <td class="text-right epon-col-fit">
                             <a href="{$_url}plugin/eponmanager_onu&id={$row.id}" class="btn btn-sm btn-default epon-btn-icon">
                                 <i class="fa fa-wrench" aria-hidden="true"></i>{Lang::T('Open')}
@@ -87,7 +84,7 @@
                         </td>
                     </tr>
                 {foreachelse}
-                    <tr><td colspan="6" class="text-center text-muted" style="padding:28px 16px">{Lang::T('No matching ONUs found.')}</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted" style="padding:28px 16px">{Lang::T('No matching ONUs found.')}</td></tr>
                 {/foreach}
             </tbody>
         </table>
