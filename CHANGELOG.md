@@ -16,6 +16,7 @@ Simple notes on what changed in each version of **EPONManager**.
 - Compacted the Dashboard stats cards, hid the OLT `host:port` subline on Dashboard, removed **FW** from the `Model` column, removed the **Model hint** field from the Add/Edit OLT form (model is auto-detected from the OLT), and renamed **Manage OLTs** to **OLTs** (no icon).
 
 ### Fixed
+- Fixed CLI cron (`eponmanager.php --cron`) crashing with `Cannot redeclare function epon_migrate_schema()` by loading `config.php` and `system/orm.php` directly instead of `init.php` (Legacy's `init.php` uses `include()` on `system/plugin/*.php`).
 - Fixed OLT model detection by entering `configure terminal` before `show version` in `identify()` and matching more VSOL model labels (works on both **Test** and **Sync Now**).
 - Fixed the awkward `Connected: ()` message when testing an OLT with no detected model/version.
 - Fixed JS `SyntaxError` on Legacy toast notifications when error messages contained newlines, single quotes, or backslashes.

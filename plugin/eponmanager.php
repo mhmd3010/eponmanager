@@ -2806,11 +2806,27 @@ if (PHP_SAPI !== 'cli' && class_exists('ORM')) {
 if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($argv[0] ?? '') === __FILE__) {
     $root = dirname(__DIR__, 2);
     if (!class_exists('ORM')) {
-        if (!file_exists($root . '/init.php')) {
-            fwrite(STDERR, "Could not locate PHPNuxBill init.php at {$root}/init.php\n");
+        // Load config + ORM directly instead of init.php because Legacy's init.php uses include()
+        // on system/plugin/*.php, which would re-compile this file and trigger Cannot redeclare.
+        if (!is_file($root . '/config.php') || !is_file($root . '/system/orm.php')) {
+            fwrite(STDERR, "Could not locate PHPNuxBill config.php / system/orm.php at {$root}\n");
             exit(1);
         }
-        require_once $root . '/init.php';
+        require_once $root . '/config.php';
+        require_once $root . '/system/orm.php';
+        $dbPass = $db_pass ?? ($db_password ?? '');
+        ORM::configure("mysql:host={$db_host};dbname={$db_name}");
+        ORM::configure('username', $db_user);
+        ORM::configure('password', $dbPass);
+        ORM::configure('return_result_sets', true);
+        ORM::configure('driver_options', [
+            PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8',
+        ]);
+        global $config;
+        $config = is_array($config ?? null) ? $config : [];
+        foreach (ORM::for_table('tbl_appconfig')->find_many() as $row) {
+            $config[$row['setting']] = $row['value'];
+        }
     }
 
     epon_migrate_schema();
