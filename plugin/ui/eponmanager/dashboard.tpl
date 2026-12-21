@@ -105,9 +105,9 @@
 </div>
 
 {if $recent_events}
-<div class="box box-warning">
+<div class="box box-danger">
     <div class="box-header with-border">
-        <h3 class="box-title">{Lang::T('Open Alerts')}</h3>
+        <h3 class="box-title">{Lang::T('Critical Alerts')}</h3>
         <div class="box-tools pull-right">
             <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-xs btn-default">{Lang::T('View All')}</a>
         </div>

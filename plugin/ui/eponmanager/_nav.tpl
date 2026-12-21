@@ -303,7 +303,7 @@
             <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-sm {if $epon_tab eq 'alerts'}btn-primary{else}btn-default{/if}">
                 <i class="fa fa-bell" aria-hidden="true"></i> {Lang::T('Alerts')}
                 {if $epon_open_alerts > 0}
-                    <span class="badge epon-num">{$epon_open_alerts}</span>
+                    <span class="badge bg-red epon-num">{$epon_open_alerts}</span>
                 {/if}
             </a>
             {if $epon_is_admin}

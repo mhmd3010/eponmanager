@@ -2221,11 +2221,11 @@ function eponmanager(): void
     )->fetchAll(PDO::FETCH_ASSOC);
 
     $recentEvents = $pdo->query(
-        'SELECT e.*, l.name AS olt_name
+        "SELECT e.*, l.name AS olt_name
          FROM tbl_epon_events e
          LEFT JOIN tbl_epon_olts l ON l.id = e.olt_id
-         WHERE e.resolved_at IS NULL
-         ORDER BY e.ts DESC LIMIT 8'
+         WHERE e.resolved_at IS NULL AND e.severity = 'critical'
+         ORDER BY e.ts DESC LIMIT 8"
     )->fetchAll(PDO::FETCH_ASSOC);
 
     $ui->assign('stats', $stats);
