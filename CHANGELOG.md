@@ -5,16 +5,21 @@ Simple notes on what changed in each version of **EPONManager**.
 ## [1.2.2] - 2026-12-21
 
 ### Added
-- Added an **Edit** button on the **OLTs** page so you can update an OLT's host, port, username, model, or login/enable password without deleting and re-adding it (blank password fields keep the existing saved password).
+- Added an **Edit** button on the **OLTs** page so you can update host, port, username, model, or passwords without deleting and re-adding (blank password fields keep the saved value).
+- Added **10 per page** pagination using PHPNuxBill's built-in `pagination.tpl` (`p` param) across **ONUs**, **Alerts**, **Logs**, **OLTs**, and **VLANs**, preserving active filters.
+- Added a **PON** filter dropdown on the **ONUs** page that updates based on the selected OLT.
+- Added a **Resolve All** button on the **Alerts** page.
+
+### Changed
+- Simplified the **ONUs** table: separated **ONU ID** and **Description** columns, removed the **Rx Signal** column (plain colored text on ONU Detail only), and removed status dots.
+- Renamed **Ack** to **Resolve** on **Alerts** so open alerts resolve in one click.
+- Compacted the Dashboard stats cards, hid the OLT `host:port` subline on Dashboard, removed **FW** from the `Model` column, and renamed **Manage OLTs** to **OLTs** (no icon).
 
 ### Fixed
-- Escaped `-` in the ONU description input `pattern` (`[A-Za-z0-9._@\-]+`) so modern browsers don't throw a regex `SyntaxError` in `/v` mode.
-- Added **10 per page** pagination (`EPON_PER_PAGE = 10`) using PHPNuxBill's built-in `pagination.tpl` (`$paginator` / `p` param) across all tables (**ONUs**, **Alerts**, **Logs**, **OLTs**, **VLANs**), preserving active filters.
-- Removed **FW** from the Dashboard and OLTs `Model` column, broadened `parseVersion()` regexes, and updated `identify()` to enter `configure terminal` before `show version` (matching VSOL CLI fixtures so OLT model detection works on both **Test** and **Sync Now**).
-- Simplified the **ONUs** page: separated **ONU ID** and **Description** columns, removed the **Rx Signal** column (plain colored text on ONU Detail only), removed status dots, and added a **PON** filter dropdown scoped to the selected OLT.
-- Replaced **Ack** with **Resolve** on **Alerts** and added a **Resolve All** button.
-- Compacted Dashboard stats cards, hid the OLT `host:port` subline on Dashboard, and renamed **Manage OLTs** to **OLTs** (no icon).
-- Fixed JavaScript `SyntaxError` on Legacy toast notifications when OLT or sync error messages contained newlines, single quotes, or backslashes (Legacy's `header.tpl` places `{$notify}` unescaped inside a JS single-quoted string). Added `epon_toast_text()` to normalize toast messages and Telnet `saw:` snippets onto a single safe line.
+- Fixed OLT model detection by entering `configure terminal` before `show version` in `identify()` and matching more VSOL model labels (works on both **Test** and **Sync Now**).
+- Fixed the awkward `Connected: ()` message when testing an OLT with no detected model/version.
+- Fixed JS `SyntaxError` on Legacy toast notifications when error messages contained newlines, single quotes, or backslashes.
+- Escaped `-` in the ONU description `pattern` (`[A-Za-z0-9._@\-]+`) to prevent regex errors in modern browsers.
 
 ## [1.2.1] - 2026-12-21
 
