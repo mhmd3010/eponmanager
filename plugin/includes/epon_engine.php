@@ -483,10 +483,8 @@ final class EponSyncWorker
 
 final class EponOnuActions
 {
-    public function __construct(
-        private readonly PDO $pdo,
-        private readonly ?EponTransport $overrideTransport = null
-    ) {
+    public function __construct(private readonly PDO $pdo)
+    {
     }
 
     /** @return array{ok: bool, audit_id: int, error?: string} */
@@ -553,7 +551,7 @@ final class EponOnuActions
         $dbId = (int) $onu['id'];
 
         return epon_with_lock($oltId, function () use ($onu, $oltId, $pon, $onuNum, $dbId, $target, $ispId, $action, $userId, $username, $ip): array {
-            $driver = epon_driver_for_olt($onu, false, $this->overrideTransport);
+            $driver = epon_driver_for_olt($onu, false);
             $commands = [];
             $raw = [];
             $result = 'ok';
@@ -610,7 +608,7 @@ final class EponOnuActions
     {
         $oltId = (int) $onu['olt_id'];
         return epon_with_lock($oltId, function () use ($onu, $oltId, $action, $userId, $username, $ip, $fn): array {
-            $driver = epon_driver_for_olt($onu, false, $this->overrideTransport);
+            $driver = epon_driver_for_olt($onu, false);
             $commands = [];
             $raw = '';
             $before = null;

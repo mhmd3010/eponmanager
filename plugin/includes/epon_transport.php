@@ -250,35 +250,3 @@ final class EponTelnetTransport implements EponTransport
         throw new RuntimeException("Timed out waiting for Telnet prompt ({$regex}; saw: " . substr(trim($buffer), -120) . ').');
     }
 }
-
-final class EponFakeTransport implements EponTransport
-{
-    /** @var list<string> */
-    public array $commands = [];
-    public bool $closed = false;
-
-    /** @param array<string, string|list<string>|callable(string):string> $responses */
-    public function __construct(private array $responses = [])
-    {
-    }
-
-    public function exec(string $cmd): string
-    {
-        $this->commands[] = $cmd;
-        $entry = $this->responses[$cmd] ?? "OLT#\n";
-        if (is_callable($entry)) {
-            return (string) $entry($cmd);
-        }
-        if (is_array($entry)) {
-            $next = array_shift($entry) ?? "OLT#\n";
-            $this->responses[$cmd] = $entry;
-            return (string) $next;
-        }
-        return $entry;
-    }
-
-    public function close(): void
-    {
-        $this->closed = true;
-    }
-}

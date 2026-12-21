@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.1.2] - 2026-12-21
+
+### Removed
+- Removed unused test transport helpers (`EponFakeTransport` and `$overrideTransport`) so all code paths run directly on `EponTelnetTransport`.
+
+### Changed
+- Simplified `README.md` wording and removed repetitive brand mentions.
+
 ## [1.1.1] - 2026-12-21
 
 ### Fixed

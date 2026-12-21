@@ -557,19 +557,15 @@ final class EponVsolDriver
     }
 }
 
-function epon_driver_for_olt(array $olt, bool $readOnly = true, ?EponTransport $overrideTransport = null): EponVsolDriver
+function epon_driver_for_olt(array $olt, bool $readOnly = true): EponVsolDriver
 {
-    if ($overrideTransport !== null) {
-        $base = $overrideTransport;
-    } else {
-        $base = new EponTelnetTransport(
-            (string) $olt['host'],
-            (int) ($olt['port'] ?? 23),
-            (string) $olt['username'],
-            epon_decrypt((string) $olt['password_enc']),
-            isset($olt['enable_enc']) && $olt['enable_enc'] !== '' ? epon_decrypt((string) $olt['enable_enc']) : null
-        );
-    }
+    $base = new EponTelnetTransport(
+        (string) $olt['host'],
+        (int) ($olt['port'] ?? 23),
+        (string) $olt['username'],
+        epon_decrypt((string) $olt['password_enc']),
+        isset($olt['enable_enc']) && $olt['enable_enc'] !== '' ? epon_decrypt((string) $olt['enable_enc']) : null
+    );
 
     $transport = $readOnly ? new EponReadOnlyTransport($base) : $base;
     $model = strtoupper((string) ($olt['model'] ?? ''));
