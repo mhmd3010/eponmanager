@@ -4,15 +4,15 @@
   </a>
 </div>
 
-<h1 align="center">EPONManager (<code>eponmanager</code>)</h1>
+<h1 align="center">EPONManager</h1>
 
 <p align="center">
-  <strong>EPON OLT &amp; ONU Management Plugin for PHPNuxBill (Ultimate &amp; Legacy)</strong>
+  <strong>EPON OLT &amp; ONU Management Plugin for PHPNuxBill</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP Version">
-  <img src="https://img.shields.io/badge/PHPNuxBill-Ultimate%20%7C%20Legacy-3B82F6?style=flat-square" alt="PHPNuxBill">
+  <img src="https://img.shields.io/badge/PHPNuxBill-2025.4%2B-3B82F6?style=flat-square" alt="PHPNuxBill">
   <img src="https://img.shields.io/badge/Database-MariaDB%20%7C%20MySQL-4479A1?style=flat-square&logo=mariadb&logoColor=white" alt="Database">
   <img src="https://img.shields.io/badge/License-MIT-FF6655?style=flat-square" alt="License">
 </p>
@@ -39,30 +39,23 @@ Manage your EPON OLTs and ONUs right inside PHPNuxBill. Search customers by MAC,
 
 - PHP 8.2+ with `pdo` and `pdo_mysql` (`ext-sodium` recommended for encryption)
 - MariaDB / MySQL (uses your existing PHPNuxBill database)
-- PHPNuxBill **Ultimate** or **Legacy** (2025.4+)
+- PHPNuxBill (2025.4+)
 - EPON OLTs over Telnet (tested with VSOL V1601E / V1600D style CLI)
 
 ---
 
 ## Installation
 
-Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** (Legacy) or **Marketplace** (Ultimate) — or upload the repo ZIP.
+Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** — or upload the repo ZIP.
 
-- **Legacy:** Copies `plugin/` into `system/plugin/` with prefixed filenames so it won't clash with other plugins.
-- **Ultimate:** Installs cleanly as a folder plugin under `system/plugin/eponmanager/`.
-
-Database tables are created automatically the first time you open the plugin.
+Installs cleanly as a flat plugin (`eponmanager.php` + `ui/eponmanager/*.tpl`) with no extra `includes/`, `controllers/`, or `assets/` folders. Database tables are created automatically the first time you open the plugin.
 
 ### Scheduled Sync (every 5 minutes)
 
 You can copy the exact cron command for your install from **EPON Manager → Settings**. Example:
 
 ```cron
-# Legacy install:
-*/5 * * * * php /path/to/phpnuxbill/system/plugin/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1
-
-# Ultimate install:
-*/5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1
+*/5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager.php --cron >> /var/log/epon_sync.log 2>&1
 ```
 
 ---
@@ -79,7 +72,7 @@ You can copy the exact cron command for your install from **EPON Manager → Set
 
 ## Updates & Notes
 
-- Admins can check for new releases from **Settings** (version is tracked in `eponmanager.php` and `plugin.json`).
+- Admins can check for new releases from **Settings** (version is tracked in `eponmanager.php`).
 - No Composer dependencies — Telnet runs over native PHP `fsockopen()`.
 - Development commits live on `dev`; releases are tagged and merged to `master`.
 

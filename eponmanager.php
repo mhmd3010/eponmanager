@@ -1,0 +1,2679 @@
+<?php
+
+/**
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
+
+if (defined('EPON_MANAGER_VERSION')) {
+    return;
+}
+
+define('EPON_MANAGER_VERSION', '1.2.0');
+define('EPON_DB_VERSION', 1);
+define('EPON_PLUGIN_DIR', __DIR__);
+define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
+define('EPON_UPDATE_URL', 'https://api.github.com/repos/' . EPON_GITHUB_REPO . '/tags');
+
+
+// ============================================================================
+// Core (schema, RBAC, encryption, lock, audit, update check, CSRF, helpers)
+// ============================================================================
+
+function epon_migrate_schema(bool $force = false): void
+{
+    global $config;
+    $installed = (int) ($config['epon_db_version'] ?? 0);
+    if (!$force && $installed >= EPON_DB_VERSION) {
+        return;
+    }
+
+    $pdo = ORM::get_db();
+    $ddl = [
+        "CREATE TABLE IF NOT EXISTS tbl_epon_olts (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            host VARCHAR(255) NOT NULL,
+            port SMALLINT UNSIGNED NOT NULL DEFAULT 23,
+            transport VARCHAR(16) NOT NULL DEFAULT 'telnet',
+            username VARCHAR(100) NOT NULL,
+            password_enc TEXT NOT NULL,
+            enable_enc TEXT NULL,
+            model VARCHAR(64) NULL,
+            sw_version VARCHAR(64) NULL,
+            last_sync_at DATETIME NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'unknown'
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_isps (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            olt_id INT UNSIGNED NULL,
+            name VARCHAR(100) NOT NULL,
+            mode VARCHAR(16) NOT NULL,
+            vlan_id SMALLINT UNSIGNED NULL,
+            pri TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            enabled TINYINT(1) NOT NULL DEFAULT 1,
+            sort INT NOT NULL DEFAULT 0,
+            KEY idx_epon_isps_olt (olt_id, enabled)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_onus (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            olt_id INT UNSIGNED NOT NULL,
+            pon TINYINT UNSIGNED NOT NULL,
+            onu_id SMALLINT UNSIGNED NOT NULL,
+            mac VARCHAR(17) NOT NULL,
+            mac_norm CHAR(12) NOT NULL,
+            connected_macs TEXT NULL,
+            connected_macs_norm TEXT NULL,
+            status VARCHAR(16) NOT NULL,
+            distance_m INT UNSIGNED NOT NULL DEFAULT 0,
+            uptime_sec INT UNSIGNED NOT NULL DEFAULT 0,
+            last_reg_at DATETIME NULL,
+            last_dereg_at DATETIME NULL,
+            last_dereg_reason VARCHAR(64) NULL,
+            vendor VARCHAR(32) NULL,
+            model VARCHAR(64) NULL,
+            hw_ver VARCHAR(64) NULL,
+            sw_ver VARCHAR(64) NULL,
+            description VARCHAR(128) NULL,
+            type VARCHAR(64) NULL,
+            rx_dbm DECIMAL(6,2) NULL,
+            tx_dbm DECIMAL(6,2) NULL,
+            temp_c DECIMAL(6,2) NULL,
+            volt_v DECIMAL(6,2) NULL,
+            bias_ma DECIMAL(6,2) NULL,
+            vlan_mode VARCHAR(16) NULL,
+            pvid SMALLINT UNSIGNED NULL,
+            pri TINYINT UNSIGNED NULL,
+            isp_id INT UNSIGNED NULL,
+            vlan_checked_at DATETIME NULL,
+            first_seen DATETIME NOT NULL,
+            last_seen DATETIME NOT NULL,
+            missing_since DATETIME NULL,
+            UNIQUE KEY uq_epon_onus_olt_pon_onu (olt_id, pon, onu_id),
+            KEY idx_epon_onus_mac_norm (mac_norm),
+            KEY idx_epon_onus_olt_missing (olt_id, missing_since)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_onu_metrics (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            onu_id BIGINT UNSIGNED NOT NULL,
+            ts DATETIME NOT NULL,
+            status VARCHAR(16) NOT NULL,
+            rx_dbm DECIMAL(6,2) NULL,
+            tx_dbm DECIMAL(6,2) NULL,
+            distance_m INT UNSIGNED NOT NULL DEFAULT 0,
+            KEY idx_epon_metrics_onu_ts (onu_id, ts)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_onu_alert_state (
+            onu_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+            offline_streak INT UNSIGNED NOT NULL DEFAULT 0,
+            rx_red_streak INT UNSIGNED NOT NULL DEFAULT 0,
+            rx_ok_streak INT UNSIGNED NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_events (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            ts DATETIME NOT NULL,
+            type VARCHAR(32) NOT NULL,
+            severity VARCHAR(16) NOT NULL,
+            olt_id INT UNSIGNED NOT NULL,
+            pon TINYINT UNSIGNED NULL,
+            onu_id SMALLINT UNSIGNED NULL,
+            group_key VARCHAR(128) NULL,
+            message VARCHAR(255) NOT NULL,
+            acked_by INT UNSIGNED NULL,
+            acked_at DATETIME NULL,
+            resolved_at DATETIME NULL,
+            KEY idx_epon_events_group (group_key, resolved_at),
+            KEY idx_epon_events_open (resolved_at, ts)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_sync_runs (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            olt_id INT UNSIGNED NOT NULL,
+            started_at DATETIME NOT NULL,
+            finished_at DATETIME NOT NULL,
+            ok TINYINT(1) NOT NULL,
+            `rows` INT UNSIGNED NOT NULL DEFAULT 0,
+            error TEXT NULL,
+            KEY idx_epon_sync_olt_id (olt_id, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS tbl_epon_audit_log (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            ts DATETIME NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            username VARCHAR(100) NULL,
+            ip VARCHAR(45) NOT NULL,
+            action VARCHAR(32) NOT NULL,
+            olt_id INT UNSIGNED NULL,
+            pon TINYINT UNSIGNED NULL,
+            onu_id SMALLINT UNSIGNED NULL,
+            mac VARCHAR(17) NULL,
+            before_json TEXT NULL,
+            after_json TEXT NULL,
+            commands_json TEXT NULL,
+            raw_output MEDIUMTEXT NULL,
+            result VARCHAR(16) NOT NULL,
+            error TEXT NULL,
+            linked_id BIGINT UNSIGNED NULL,
+            KEY idx_epon_audit_ts (ts),
+            KEY idx_epon_audit_olt (olt_id, pon, onu_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ];
+
+    foreach ($ddl as $sql) {
+        $pdo->exec($sql);
+    }
+
+    epon_set_config('epon_db_version', (string) EPON_DB_VERSION);
+    $config['epon_db_version'] = (string) EPON_DB_VERSION;
+}
+
+function epon_set_config(string $key, string $value): void
+{
+    $row = ORM::for_table('tbl_appconfig')->where('setting', $key)->find_one();
+    if ($row) {
+        $row->value = $value;
+        $row->save();
+        return;
+    }
+    $row = ORM::for_table('tbl_appconfig')->create();
+    $row->setting = $key;
+    $row->value = $value;
+    $row->save();
+}
+
+function epon_is_admin(array|object $admin): bool
+{
+    return in_array($admin['user_type'] ?? '', ['SuperAdmin', 'Admin'], true);
+}
+
+function epon_can_debug(array|object $admin): bool
+{
+    return in_array($admin['user_type'] ?? '', ['SuperAdmin', 'Admin', 'Support'], true);
+}
+
+function epon_can_view(array|object $admin): bool
+{
+    return in_array($admin['user_type'] ?? '', ['SuperAdmin', 'Admin', 'Support', 'Report'], true);
+}
+
+function epon_normalize_mac(string $mac): string
+{
+    return strtolower((string) preg_replace('/[^0-9a-fA-F]/', '', $mac));
+}
+
+function epon_utf8(?string $value): ?string
+{
+    if ($value === null) {
+        return null;
+    }
+    if (function_exists('mb_check_encoding') && mb_check_encoding($value, 'UTF-8')) {
+        return $value;
+    }
+    $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $value);
+    return $clean === false ? preg_replace('/[^\x09\x0A\x0D\x20-\x7E]/', '', $value) : $clean;
+}
+
+function epon_utf8_nn(string $value): string
+{
+    return epon_utf8($value) ?? '';
+}
+
+function epon_encryption_key(): string
+{
+    global $config, $db_pass, $db_name;
+    $stored = (string) ($config['epon_crypto_key'] ?? '');
+    if ($stored !== '') {
+        $decoded = base64_decode($stored, true);
+        if (is_string($decoded) && strlen($decoded) === 32) {
+            return $decoded;
+        }
+    }
+
+    if (class_exists('ORM')) {
+        $key = random_bytes(32);
+        epon_set_config('epon_crypto_key', base64_encode($key));
+        $config['epon_crypto_key'] = base64_encode($key);
+        return $key;
+    }
+
+    return hash('sha256', ($db_pass ?? '') . '|' . ($db_name ?? '') . '|eponmanager', true);
+}
+
+function epon_encrypt(string $plaintext): string
+{
+    $key = epon_encryption_key();
+    if (function_exists('sodium_crypto_secretbox')) {
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $cipher = sodium_crypto_secretbox($plaintext, $nonce, $key);
+        return 'sod:' . base64_encode($nonce . $cipher);
+    }
+
+    $iv = random_bytes(16);
+    $cipher = openssl_encrypt($plaintext, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
+    return 'aes:' . base64_encode($iv . $cipher);
+}
+
+function epon_decrypt(?string $encoded): string
+{
+    if ($encoded === null || $encoded === '') {
+        return '';
+    }
+    $key = epon_encryption_key();
+
+    if (str_starts_with($encoded, 'sod:') && function_exists('sodium_crypto_secretbox_open')) {
+        $raw = base64_decode(substr($encoded, 4), true);
+        if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+            throw new RuntimeException('Corrupted encrypted credential.');
+        }
+        $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $cipher = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $plain = sodium_crypto_secretbox_open($cipher, $nonce, $key);
+        if ($plain === false) {
+            throw new RuntimeException('Failed to decrypt OLT credential.');
+        }
+        return $plain;
+    }
+
+    if (str_starts_with($encoded, 'aes:')) {
+        $raw = base64_decode(substr($encoded, 4), true);
+        if ($raw === false || strlen($raw) <= 16) {
+            throw new RuntimeException('Corrupted encrypted credential.');
+        }
+        $plain = openssl_decrypt(substr($raw, 16), 'aes-256-cbc', $key, OPENSSL_RAW_DATA, substr($raw, 0, 16));
+        if ($plain === false) {
+            throw new RuntimeException('Failed to decrypt OLT credential.');
+        }
+        return $plain;
+    }
+
+    throw new RuntimeException('Unsupported credential encoding.');
+}
+
+final class EponLockBusyException extends RuntimeException
+{
+}
+
+function epon_with_lock(int $oltId, callable $fn, bool $nonBlocking = false): mixed
+{
+    $dir = sys_get_temp_dir() . '/eponmanager_locks';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0770, true);
+    }
+    $path = $dir . '/olt_' . $oltId . '.lock';
+    $fh = @fopen($path, 'c+');
+    if (!is_resource($fh)) {
+        throw new RuntimeException("Unable to open lock file for OLT #{$oltId}.");
+    }
+    $flags = $nonBlocking ? (LOCK_EX | LOCK_NB) : LOCK_EX;
+    if (!flock($fh, $flags)) {
+        fclose($fh);
+        if ($nonBlocking) {
+            throw new EponLockBusyException("Sync already in progress for OLT #{$oltId}.");
+        }
+        throw new RuntimeException("Unable to acquire lock for OLT #{$oltId}.");
+    }
+    try {
+        return $fn();
+    } finally {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+    }
+}
+
+function epon_signal_color(?float $rxDbm): string
+{
+    if ($rxDbm === null) {
+        return 'grey';
+    }
+    if ($rxDbm >= -24.0 && $rxDbm <= -10.0) {
+        return 'green';
+    }
+    if (($rxDbm >= -26.0 && $rxDbm < -24.0) || ($rxDbm > -10.0 && $rxDbm <= -7.0)) {
+        return 'yellow';
+    }
+    return 'red';
+}
+
+function epon_signal_meta(?float $rxDbm): array
+{
+    $color = epon_signal_color($rxDbm);
+    return match ($color) {
+        'green' => ['color' => 'green', 'class' => 'label-success', 'label' => 'Good', 'icon' => 'fa-check-circle'],
+        'yellow' => ['color' => 'yellow', 'class' => 'label-warning', 'label' => 'Warn', 'icon' => 'fa-exclamation-triangle'],
+        'red' => ['color' => 'red', 'class' => 'label-danger', 'label' => 'Weak', 'icon' => 'fa-times-circle'],
+        default => ['color' => 'grey', 'class' => 'label-default', 'label' => 'No Signal', 'icon' => 'fa-circle-o'],
+    };
+}
+
+function epon_format_uptime(int $seconds): string
+{
+    if ($seconds <= 0) {
+        return '—';
+    }
+    $days = intdiv($seconds, 86400);
+    $hours = intdiv($seconds % 86400, 3600);
+    $mins = intdiv($seconds % 3600, 60);
+    if ($days > 0) {
+        return "{$days}d {$hours}h {$mins}m";
+    }
+    if ($hours > 0) {
+        return "{$hours}h {$mins}m";
+    }
+    return "{$mins}m";
+}
+
+function epon_time_ago(?string $datetime): string
+{
+    if ($datetime === null || $datetime === '') {
+        return 'Never';
+    }
+    $ts = strtotime($datetime);
+    if ($ts === false) {
+        return $datetime;
+    }
+    $diff = max(0, time() - $ts);
+    if ($diff < 60) {
+        return "{$diff}s ago";
+    }
+    if ($diff < 3600) {
+        return intdiv($diff, 60) . 'm ago';
+    }
+    if ($diff < 86400) {
+        return intdiv($diff, 3600) . 'h ago';
+    }
+    return intdiv($diff, 86400) . 'd ago';
+}
+
+function epon_audit_log(
+    PDO $pdo,
+    int $userId,
+    string $username,
+    string $ip,
+    string $action,
+    string $result,
+    ?int $oltId = null,
+    ?int $pon = null,
+    ?int $onuId = null,
+    ?string $mac = null,
+    ?array $before = null,
+    ?array $after = null,
+    array $commands = [],
+    string $rawOutput = '',
+    ?string $error = null,
+    ?int $linkedId = null
+): int {
+    $stmt = $pdo->prepare(
+        'INSERT INTO tbl_epon_audit_log (
+            ts, user_id, username, ip, action, olt_id, pon, onu_id, mac,
+            before_json, after_json, commands_json, raw_output, result, error, linked_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    $stmt->execute([
+        date('Y-m-d H:i:s'),
+        $userId,
+        epon_utf8($username),
+        substr($ip, 0, 45),
+        $action,
+        $oltId,
+        $pon,
+        $onuId,
+        $mac,
+        $before !== null ? json_encode($before) : null,
+        $after !== null ? json_encode($after) : null,
+        $commands !== [] ? json_encode($commands) : null,
+        epon_utf8($rawOutput),
+        $result,
+        epon_utf8($error),
+        $linkedId,
+    ]);
+    return (int) $pdo->lastInsertId();
+}
+
+function epon_fetch_url(string $url, int $timeout = 8): array
+{
+    $ua = 'EPONManager/' . EPON_MANAGER_VERSION;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_USERAGENT => $ua,
+        ]);
+        $body = curl_exec($ch);
+        $err = curl_error($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (is_string($body) && $body !== '' && $code >= 200 && $code < 300) {
+            return ['ok' => true, 'body' => $body, 'error' => null];
+        }
+        return ['ok' => false, 'body' => '', 'error' => $err !== '' ? $err : "HTTP {$code}"];
+    }
+
+    $ctx = stream_context_create(['http' => [
+        'timeout' => $timeout,
+        'ignore_errors' => true,
+        'user_agent' => $ua,
+    ]]);
+    $body = @file_get_contents($url, false, $ctx);
+    if (is_string($body) && $body !== '') {
+        return ['ok' => true, 'body' => $body, 'error' => null];
+    }
+    return ['ok' => false, 'body' => '', 'error' => 'Request failed'];
+}
+
+function epon_check_update(bool $force = false): array
+{
+    global $config;
+    $now = time();
+    $checkedAt = (int) ($config['epon_update_checked_at'] ?? 0);
+    $latest = (string) ($config['epon_latest_version'] ?? '');
+    $ok = true;
+    $error = null;
+
+    if ($force || $checkedAt === 0 || ($now - $checkedAt) >= 21600) {
+        $res = epon_fetch_url(EPON_UPDATE_URL, $force ? 8 : 3);
+        if ($res['ok']) {
+            $json = json_decode($res['body'], true);
+            if (is_array($json) && isset($json[0]['name']) && is_string($json[0]['name'])) {
+                $latest = ltrim(trim($json[0]['name']), 'vV');
+            } else {
+                $ok = false;
+                $error = 'No release tags found';
+            }
+        } else {
+            $ok = false;
+            $error = $res['error'];
+        }
+
+        if (class_exists('ORM')) {
+            epon_set_config('epon_update_checked_at', (string) $now);
+            if ($ok && $latest !== '') {
+                epon_set_config('epon_latest_version', $latest);
+            }
+        }
+        $config['epon_update_checked_at'] = (string) $now;
+        if ($ok && $latest !== '') {
+            $config['epon_latest_version'] = $latest;
+        }
+        $checkedAt = $now;
+    }
+
+    $available = $latest !== '' && version_compare($latest, EPON_MANAGER_VERSION, '>');
+    return [
+        'ok' => $ok,
+        'error' => $error,
+        'current' => EPON_MANAGER_VERSION,
+        'latest' => $latest !== '' ? $latest : EPON_MANAGER_VERSION,
+        'available' => $available,
+        'checked_at' => $checkedAt > 0 ? date('Y-m-d H:i', $checkedAt) : 'Never',
+        'url' => 'https://github.com/' . EPON_GITHUB_REPO . '/releases',
+    ];
+}
+
+/**
+ * Dedicated plugin CSRF token so POSTs are always protected on both Ultimate
+ * and Legacy (even if global csrf_enabled is off, and unaffected by Legacy's
+ * Csrf::generateAndStoreToken() rotating the token on every call).
+ */
+function epon_csrf_token(): string
+{
+    if (empty($_SESSION['epon_csrf'])) {
+        $_SESSION['epon_csrf'] = bin2hex(random_bytes(16));
+    }
+    return (string) $_SESSION['epon_csrf'];
+}
+
+function epon_verify_csrf(string $token): bool
+{
+    return $token !== '' && isset($_SESSION['epon_csrf']) && hash_equals((string) $_SESSION['epon_csrf'], $token);
+}
+
+function epon_url(string $route, array $params = []): string
+{
+    $base = U . $route;
+    if ($params === []) {
+        return $base;
+    }
+    $sep = str_contains($base, '?') ? '&' : '?';
+    return $base . $sep . http_build_query($params);
+}
+
+function epon_client_ip(): string
+{
+    return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+}
+
+function epon_open_alerts_count(): int
+{
+    static $count = null;
+    if ($count !== null) {
+        return $count;
+    }
+    try {
+        $count = (int) ORM::get_db()->query('SELECT COUNT(*) FROM tbl_epon_events WHERE resolved_at IS NULL')->fetchColumn();
+    } catch (Throwable) {
+        $count = 0;
+    }
+    return $count;
+}
+
+// ============================================================================
+// Transport (session reader, read-only allowlist, Telnet via fsockopen)
+// ============================================================================
+
+interface EponTransport
+{
+    public function exec(string $cmd): string;
+    public function close(): void;
+}
+
+final class EponSessionReader
+{
+    public const PROMPT_REGEX = '/^[\w\-]+(\(config[^)]*\))?#\s*$/m';
+    private const ASYNC_LOG_REGEX = '/^\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}:\d{2}\b/';
+    private const PROMPT_LINE_REGEX = '/^[\w\-]+(\(config[^)]*\))?#\s*$/';
+
+    public function hasPrompt(string $buffer): bool
+    {
+        return preg_match(self::PROMPT_REGEX, str_replace(["\r\n", "\r"], "\n", $buffer)) === 1;
+    }
+
+    /**
+     * @param callable(): (?string) $readChunk
+     */
+    public function readUntilPrompt(callable $readChunk, float $timeoutSec = 15.0): string
+    {
+        $buffer = '';
+        $deadline = microtime(true) + $timeoutSec;
+
+        while (true) {
+            $chunk = $readChunk();
+            if ($chunk === null) {
+                throw new RuntimeException('Connection closed before OLT prompt returned.');
+            }
+            if ($chunk !== '') {
+                $buffer .= $chunk;
+                if ($this->hasPrompt($buffer)) {
+                    return $buffer;
+                }
+            }
+            if (microtime(true) >= $deadline) {
+                throw new RuntimeException('Timed out waiting for OLT prompt.');
+            }
+        }
+    }
+
+    public function cleanOutput(string $raw): string
+    {
+        $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $raw));
+        $kept = [];
+
+        foreach ($lines as $line) {
+            if (preg_match(self::ASYNC_LOG_REGEX, $line) === 1 || preg_match(self::PROMPT_LINE_REGEX, $line) === 1) {
+                continue;
+            }
+            $kept[] = $line;
+        }
+
+        return trim(implode("\n", $kept), "\n");
+    }
+}
+
+final class EponReadOnlyTransport implements EponTransport
+{
+    private const ALLOW_PATTERNS = [
+        '/^terminal length 0$/',
+        '/^configure terminal$/',
+        '/^show version$/',
+        '/^show sys running-time$/',
+        '/^show sys mem$/',
+        '/^show onu status all$/',
+        '/^show onu basic-info all$/',
+        '/^show onu opm-diag all$/',
+        '/^show onu auth-info all$/',
+        '/^show onu status [0-9a-f]{4}:[0-9a-f]{4}:[0-9a-f]{4}$/',
+        '/^show pon basic-info$/',
+        '/^show pon mac-address-table$/',
+        '/^show vlan$/',
+        '/^show vlan all$/',
+        '/^show vlan (?:[1-9]\d{0,2}|[1-3]\d{3}|40[0-8]\d|409[0-4])$/',
+        '/^show interface gigabitethernet 0\/[1-8]$/',
+        '/^show interface epon 0\/[1-8]$/',
+        '/^interface epon 0\/[1-4]$/',
+        '/^show onu (?:[1-9]|[1-9]\d|1\d{2}|2[0-4]\d|25[0-5]) rtt$/',
+        '/^show onu (?:[1-9]|[1-9]\d|1\d{2}|2[0-4]\d|25[0-5]) ctc opm_diag$/',
+        '/^show onu (?:[1-9]|[1-9]\d|1\d{2}|2[0-4]\d|25[0-5]) ctc eth 1 vlan$/',
+        '/^show onu (?:[1-9]|[1-9]\d|1\d{2}|2[0-4]\d|25[0-5]) mac-address-table$/',
+        '/^exit$/',
+    ];
+
+    public function __construct(private readonly EponTransport $inner)
+    {
+    }
+
+    public function exec(string $cmd): string
+    {
+        $normalized = trim($cmd);
+        if (!$this->isAllowed($normalized)) {
+            throw new InvalidArgumentException("Command not allowed in read-only path: {$cmd}");
+        }
+        return $this->inner->exec($normalized);
+    }
+
+    public function close(): void
+    {
+        $this->inner->close();
+    }
+
+    public function isAllowed(string $cmd): bool
+    {
+        foreach (self::ALLOW_PATTERNS as $pattern) {
+            if (preg_match($pattern, $cmd) === 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+final class EponTelnetTransport implements EponTransport
+{
+    /** @var resource|null */
+    private $socket = null;
+
+    public function __construct(
+        private readonly string $host,
+        private readonly int $port,
+        private readonly string $username,
+        private readonly string $password,
+        private readonly ?string $enablePassword = null,
+        private readonly EponSessionReader $reader = new EponSessionReader(),
+        private readonly float $timeoutSec = 15.0
+    ) {
+    }
+
+    public function exec(string $cmd): string
+    {
+        $sock = $this->connect();
+        stream_set_blocking($sock, false);
+        while (!feof($sock) && fread($sock, 4096) !== '') {
+            // Drain stale async bytes before issuing next command
+        }
+        stream_set_blocking($sock, true);
+
+        fwrite($sock, $cmd . "\n");
+        return $this->reader->readUntilPrompt(fn (): ?string => $this->readChunk($sock), $this->timeoutSec);
+    }
+
+    public function close(): void
+    {
+        if (is_resource($this->socket)) {
+            fclose($this->socket);
+        }
+        $this->socket = null;
+    }
+
+    public static function stripIac(string $data): string
+    {
+        $clean = (string) preg_replace('/\xFF\xFA.*?\xFF\xF0/s', '', $data);
+        $clean = (string) preg_replace('/\xFF[\xFB-\xFE]./s', '', $clean);
+        return str_replace("\x00", '', $clean);
+    }
+
+    /** @return resource */
+    private function connect()
+    {
+        if (is_resource($this->socket)) {
+            return $this->socket;
+        }
+
+        $errno = 0;
+        $errstr = '';
+        $sock = @fsockopen($this->host, $this->port, $errno, $errstr, $this->timeoutSec);
+        if (!is_resource($sock)) {
+            throw new RuntimeException("Telnet connection failed for {$this->host}:{$this->port}: {$errstr}");
+        }
+
+        stream_set_timeout($sock, 2);
+        $this->waitFor($sock, '/(Username|User\s*Name|Login|User)\s*:\s*$/i');
+        fwrite($sock, $this->username . "\n");
+
+        $this->waitFor($sock, '/Password\s*:\s*$/i');
+        fwrite($sock, $this->password . "\n");
+
+        $afterLogin = $this->waitFor($sock, '/[>#]\s*$/');
+        if (str_ends_with(trim($afterLogin), '>')) {
+            fwrite($sock, "enable\n");
+            $en = $this->waitFor($sock, '/(Password:|#)\s*$/i');
+            if (stripos($en, 'Password:') !== false) {
+                fwrite($sock, ($this->enablePassword ?? '') . "\n");
+                $this->waitFor($sock, '/#\s*$/');
+            }
+        }
+
+        $this->socket = $sock;
+        return $this->socket;
+    }
+
+    /** @param resource $sock */
+    private function readChunk($sock): ?string
+    {
+        if (feof($sock)) {
+            return null;
+        }
+        $chunk = fread($sock, 4096);
+        if ($chunk === false) {
+            return null;
+        }
+        if (preg_match_all('/\xFF([\xFB-\xFE])(.)/s', $chunk, $matches, PREG_SET_ORDER) > 0) {
+            foreach ($matches as $m) {
+                if ($m[1] === "\xFD") {
+                    fwrite($sock, "\xFF\xFC" . $m[2]);
+                } elseif ($m[1] === "\xFB") {
+                    $reply = ($m[2] === "\x03" || $m[2] === "\x01") ? "\xFD" : "\xFE";
+                    fwrite($sock, "\xFF" . $reply . $m[2]);
+                }
+            }
+        }
+        return self::stripIac($chunk);
+    }
+
+    /** @param resource $sock */
+    private function waitFor($sock, string $regex): string
+    {
+        $buffer = '';
+        $deadline = microtime(true) + $this->timeoutSec;
+        while (microtime(true) < $deadline) {
+            $chunk = $this->readChunk($sock);
+            if ($chunk === null) {
+                throw new RuntimeException('Telnet connection closed unexpectedly (saw: ' . substr(trim($buffer), -120) . ').');
+            }
+            $buffer .= $chunk;
+            if (preg_match($regex, $buffer) === 1) {
+                return $buffer;
+            }
+        }
+        throw new RuntimeException("Timed out waiting for Telnet prompt ({$regex}; saw: " . substr(trim($buffer), -120) . ').');
+    }
+}
+
+// ============================================================================
+// Drivers & Parsers (VSOL / CTC EPON CLI)
+// ============================================================================
+
+final class EponVsolParser
+{
+    private const TYPE_SUFFIX_REGEX = '/((?:[1-8](?:GE|FE|POTS|CATV|WIFI)(?:\+[1-8](?:GE|FE|POTS|CATV|WIFI))*)|N\/A)$/';
+
+    public function __construct(private readonly EponSessionReader $reader = new EponSessionReader())
+    {
+    }
+
+    /** @return array{model: string, sw_version: string, hw_version: string, serial: string} */
+    public function parseVersion(string $raw): array
+    {
+        $data = ['model' => '', 'sw_version' => '', 'hw_version' => '', 'serial' => ''];
+        foreach ($this->lines($this->reader->cleanOutput($raw)) as $line) {
+            if (preg_match('/^\s*OLT Serial Number:\s*(.+)$/i', $line, $m) === 1) {
+                $data['serial'] = trim($m[1]);
+            } elseif (preg_match('/^\s*OLT Device Model:\s*(.+)$/i', $line, $m) === 1) {
+                $data['model'] = trim($m[1]);
+            } elseif (preg_match('/^\s*Hardware Version:\s*(.+)$/i', $line, $m) === 1) {
+                $data['hw_version'] = trim($m[1]);
+            } elseif (preg_match('/^\s*Software Version:\s*(.+)$/i', $line, $m) === 1) {
+                $data['sw_version'] = trim($m[1]);
+            }
+        }
+        return $data;
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public function parseStatusAll(string $raw): array
+    {
+        $lines = $this->lines($this->reader->cleanOutput($raw));
+        $headerIdx = $this->findHeaderIndex($lines, 'ONU-ID', 'LastRegTime');
+        $header = $lines[$headerIdx];
+
+        $cols = [
+            'status' => $this->colPos($header, 'Status'),
+            'mac' => $this->colPos($header, 'MAC'),
+            'dist' => $this->colPos($header, 'Distance'),
+            'rtt' => $this->colPos($header, 'RTT'),
+            'reg' => $this->colPos($header, 'LastRegTime'),
+            'dereg' => $this->colPos($header, 'LastDeregTime'),
+            'reason' => $this->colPos($header, 'LastDeregReason'),
+            'alive' => $this->colPos($header, 'AliveTime'),
+            'upgrade' => $this->colPos($header, 'Upgrade'),
+        ];
+
+        $rows = [];
+        for ($i = $headerIdx + 1, $n = count($lines); $i < $n; $i++) {
+            $line = $lines[$i];
+            if (!str_starts_with($line, 'EPON')) {
+                continue;
+            }
+
+            $key = trim($this->slice($line, 0, $cols['status']));
+            ['pon' => $pon, 'onu_id' => $onuId] = $this->parseOnuId($key);
+            $mac = strtolower(trim($this->slice($line, $cols['mac'], $cols['dist'])));
+
+            $tail = trim(substr($line, $cols['reason']));
+            if (preg_match('/^(.+?)\s+((?:\d+\s+)?\d+:\d{2}:\d{2})\s+\S+$/', $tail, $m) === 1) {
+                $reason = $this->nullableField($m[1]);
+                $aliveRaw = $m[2];
+            } else {
+                $reason = $this->nullableField($this->slice($line, $cols['reason'], $cols['alive']));
+                $aliveRaw = trim($this->slice($line, $cols['alive'], $cols['upgrade']));
+            }
+
+            $rows[$key] = [
+                'pon' => $pon,
+                'onu_id' => $onuId,
+                'status' => strtolower(trim($this->slice($line, $cols['status'], $cols['mac']))),
+                'mac' => $mac,
+                'mac_norm' => epon_normalize_mac($mac),
+                'distance_m' => (int) trim($this->slice($line, $cols['dist'], $cols['rtt'])),
+                'rtt_tq' => (int) trim($this->slice($line, $cols['rtt'], $cols['reg'])),
+                'last_reg_at' => $this->nullableField($this->slice($line, $cols['reg'], $cols['dereg'])),
+                'last_dereg_at' => $this->nullableField($this->slice($line, $cols['dereg'], $cols['reason'])),
+                'last_dereg_reason' => $reason,
+                'uptime_sec' => $this->parseAliveTime($aliveRaw),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, array{vendor: ?string, model: ?string, hw_ver: ?string, sw_ver: ?string}> */
+    public function parseBasicInfoAll(string $raw): array
+    {
+        $lines = $this->lines($this->reader->cleanOutput($raw));
+        $headerIdx = $this->findHeaderIndex($lines, 'ONU-ID', 'VendorID');
+        $header = $lines[$headerIdx];
+
+        $cols = [
+            'vendor' => $this->colPos($header, 'VendorID'),
+            'model' => $this->colPos($header, 'Model'),
+            'id' => $this->colPos($header, 'ID', $this->colPos($header, 'Model')),
+            'hw' => $this->colPos($header, 'hwVer'),
+        ];
+
+        $rows = [];
+        for ($i = $headerIdx + 1, $n = count($lines); $i < $n; $i++) {
+            $line = $lines[$i];
+            if (!str_starts_with($line, 'EPON')) {
+                continue;
+            }
+            $key = trim($this->slice($line, 0, $cols['vendor']));
+            $tail = trim(substr($line, $cols['hw']));
+            $verParts = $tail === '' ? [] : (preg_split('/\s+/', $tail) ?: []);
+
+            $rows[$key] = [
+                'vendor' => $this->nullableField($this->slice($line, $cols['vendor'], $cols['model'])),
+                'model' => $this->nullableField($this->slice($line, $cols['model'], $cols['id'])),
+                'hw_ver' => isset($verParts[0]) && $verParts[0] !== '' ? $verParts[0] : null,
+                'sw_ver' => isset($verParts[1]) && $verParts[1] !== '' ? $verParts[1] : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, array{description: ?string, type: ?string}> */
+    public function parseAuthInfoAll(string $raw): array
+    {
+        $lines = $this->lines($this->reader->cleanOutput($raw));
+        $headerIdx = $this->findHeaderIndex($lines, 'ONU-ID', 'Description');
+        $header = $lines[$headerIdx];
+        $descStart = $this->colPos($header, 'Description');
+        $authStart = $this->colPos($header, 'Authflag');
+
+        $rows = [];
+        for ($i = $headerIdx + 1, $n = count($lines); $i < $n; $i++) {
+            $line = $lines[$i];
+            if (!str_starts_with($line, 'EPON')) {
+                continue;
+            }
+            $spacePos = strpos($line, ' ');
+            $key = $spacePos === false ? trim($line) : substr($line, 0, $spacePos);
+            [$desc, $type] = $this->splitDescriptionAndType(rtrim($this->slice($line, $descStart, $authStart)));
+            $rows[$key] = ['description' => $desc, 'type' => $type];
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, list<string>> */
+    public function parseMacAddressTable(string $raw): array
+    {
+        $map = [];
+        foreach ($this->lines($this->reader->cleanOutput($raw)) as $line) {
+            if (preg_match('/^\s*\d+\s+\d+\s+([0-9a-fA-F:]{17})\s+(EPON0\/\d+)\s+(\d+)\s+\d+/', $line, $m) !== 1) {
+                continue;
+            }
+            $key = $m[2] . ':' . (int) $m[3];
+            $mac = strtolower($m[1]);
+            if (!isset($map[$key])) {
+                $map[$key] = [];
+            }
+            if (!in_array($mac, $map[$key], true)) {
+                $map[$key][] = $mac;
+            }
+        }
+        return $map;
+    }
+
+    /** @return array{mode: string, pvid: ?int, pri: ?int} */
+    public function parseEthVlan(string $raw): array
+    {
+        foreach ($this->lines($this->reader->cleanOutput($raw)) as $line) {
+            if (preg_match('/^\s*\d+\s+(Tag|Transparent)\s+(\S+)\s+(\S+)/i', $line, $m) === 1) {
+                if (strtolower($m[1]) === 'transparent') {
+                    return ['mode' => 'transparent', 'pvid' => null, 'pri' => null];
+                }
+                return [
+                    'mode' => 'tag',
+                    'pvid' => is_numeric($m[2]) ? (int) $m[2] : null,
+                    'pri' => is_numeric($m[3]) ? (int) $m[3] : null,
+                ];
+            }
+        }
+        throw new RuntimeException('Unable to parse ONU VLAN output.');
+    }
+
+    public function parseRtt(string $raw): ?int
+    {
+        $cleaned = $this->reader->cleanOutput($raw);
+        if (preg_match('/RTT\s*(?:\(TQ\))?\s*[:=]\s*(\d+)/i', $cleaned, $m) === 1) {
+            return (int) $m[1];
+        }
+        if (preg_match('/^\s*\d+\s+(\d+)\s*$/m', $cleaned, $m) === 1) {
+            return (int) $m[1];
+        }
+        return null;
+    }
+
+    /** @return array{temp_c: ?float, volt_v: ?float, bias_ma: ?float, tx_dbm: ?float, rx_dbm: ?float} */
+    public function parseLiveOpmDiag(string $raw): array
+    {
+        $cleaned = $this->reader->cleanOutput($raw);
+        $result = ['temp_c' => null, 'volt_v' => null, 'bias_ma' => null, 'tx_dbm' => null, 'rx_dbm' => null];
+        $patterns = [
+            'temp_c' => ['/Temperature[^:]*:\s*(-?\d+(?:\.\d+)?)/i'],
+            'volt_v' => ['/Voltage[^:]*:\s*(-?\d+(?:\.\d+)?)/i'],
+            'bias_ma' => ['/Bias[^:]*:\s*(-?\d+(?:\.\d+)?)/i'],
+            'tx_dbm' => ['/TX\s*Power[^:\n]*:[^\n]*\((-?\d+(?:\.\d+)?)\s*dBm\)/i', '/TX\s*Power[^:\n]*:\s*(-?\d+(?:\.\d+)?)/i'],
+            'rx_dbm' => ['/RX\s*Power[^:\n]*:[^\n]*\((-?\d+(?:\.\d+)?)\s*dBm\)/i', '/RX\s*Power[^:\n]*:\s*(-?\d+(?:\.\d+)?)/i'],
+        ];
+        foreach ($patterns as $field => $regexes) {
+            foreach ($regexes as $regex) {
+                if (preg_match($regex, $cleaned, $m) === 1) {
+                    $result[$field] = (float) $m[1];
+                    break;
+                }
+            }
+        }
+        return $result;
+    }
+
+    /** @return array{model: string, sw_version: string, hw_version: string, serial: string, uptime: string, mem_usage_pct: ?int, mem_total_mb: ?int, mem_used_mb: ?int} */
+    public function parseSystemInfo(string $verRaw, string $timeRaw, string $memRaw): array
+    {
+        $ver = $this->parseVersion($verRaw);
+        $timeClean = $this->reader->cleanOutput($timeRaw);
+        $memClean = $this->reader->cleanOutput($memRaw);
+
+        $parts = [];
+        if (preg_match('/(\d+)\s*Day/i', $timeClean, $m) === 1 && (int) $m[1] > 0) {
+            $parts[] = ((int) $m[1]) . 'd';
+        }
+        if (preg_match('/(\d+)\s*Hour/i', $timeClean, $m) === 1 && ((int) $m[1] > 0 || $parts !== [])) {
+            $parts[] = ((int) $m[1]) . 'h';
+        }
+        if (preg_match('/(\d+)\s*Min/i', $timeClean, $m) === 1 && ((int) $m[1] > 0 || $parts !== [])) {
+            $parts[] = ((int) $m[1]) . 'm';
+        }
+
+        $totalKb = preg_match('/MemTotal:\s*(\d+)\s*kB/i', $memClean, $m) === 1 ? (int) $m[1] : null;
+        $freeKb = preg_match('/MemFree:\s*(\d+)\s*kB/i', $memClean, $m) === 1 ? (int) $m[1] : null;
+        $pct = preg_match('/Current Memory Usage:\s*(\d+)%/i', $memClean, $m) === 1 ? (int) $m[1] : null;
+        if ($pct === null && $totalKb !== null && $totalKb > 0 && $freeKb !== null) {
+            $pct = (int) round((($totalKb - $freeKb) / $totalKb) * 100);
+        }
+
+        return [
+            'model' => $ver['model'],
+            'sw_version' => $ver['sw_version'],
+            'hw_version' => $ver['hw_version'],
+            'serial' => $ver['serial'],
+            'uptime' => $parts !== [] ? implode(' ', $parts) : 'N/A',
+            'mem_usage_pct' => $pct,
+            'mem_total_mb' => $totalKb !== null ? (int) round($totalKb / 1024) : null,
+            'mem_used_mb' => ($totalKb !== null && $freeKb !== null) ? (int) round(($totalKb - $freeKb) / 1024) : null,
+        ];
+    }
+
+    /** @return array{pon: int, onu_id: int} */
+    public function parseOnuId(string $token): array
+    {
+        if (preg_match('/^EPON0\/(\d+):(\d+)$/', trim($token), $m) !== 1) {
+            throw new RuntimeException("Invalid ONU-ID token: {$token}");
+        }
+        return ['pon' => (int) $m[1], 'onu_id' => (int) $m[2]];
+    }
+
+    public function parseAliveTime(string $value): int
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '' || $trimmed === 'N/A') {
+            return 0;
+        }
+        $days = 0;
+        $timePart = $trimmed;
+        if (preg_match('/^(\d+)\s+(\d+:\d{2}:\d{2})$/', $trimmed, $m) === 1) {
+            $days = (int) $m[1];
+            $timePart = $m[2];
+        }
+        if (preg_match('/^(\d+):(\d{2}):(\d{2})$/', $timePart, $m) !== 1) {
+            throw new RuntimeException("Invalid AliveTime format: {$value}");
+        }
+        return ($days * 86400) + ((int) $m[1] * 3600) + ((int) $m[2] * 60) + (int) $m[3];
+    }
+
+    /** @return array{0: ?string, 1: ?string} */
+    private function splitDescriptionAndType(string $raw): array
+    {
+        if ($raw === '') {
+            return [null, null];
+        }
+        if (preg_match('/^(.+?)\s+(N\/A|[1-8][A-Za-z0-9+]+)$/', $raw, $m) === 1) {
+            return [$this->nullableField($m[1]), $this->nullableField($m[2])];
+        }
+        if (preg_match(self::TYPE_SUFFIX_REGEX, $raw, $m, PREG_OFFSET_CAPTURE) === 1) {
+            return [$this->nullableField(substr($raw, 0, $m[1][1])), $this->nullableField($m[1][0])];
+        }
+        return [$this->nullableField($raw), null];
+    }
+
+    private function nullableField(string $value): ?string
+    {
+        $trimmed = trim($value);
+        return ($trimmed === '' || $trimmed === 'N/A') ? null : $trimmed;
+    }
+
+    /** @return list<string> */
+    private function lines(string $text): array
+    {
+        return $text === '' ? [] : explode("\n", $text);
+    }
+
+    /** @param list<string> $lines */
+    private function findHeaderIndex(array $lines, string $firstCol, string $secondCol): int
+    {
+        foreach ($lines as $idx => $line) {
+            if (str_contains($line, $firstCol) && str_contains($line, $secondCol)) {
+                return $idx;
+            }
+        }
+        throw new RuntimeException("Header containing '{$firstCol}' and '{$secondCol}' not found.");
+    }
+
+    private function colPos(string $header, string $needle, int $offset = 0): int
+    {
+        $pos = strpos($header, $needle, $offset);
+        if ($pos === false) {
+            throw new RuntimeException("Column '{$needle}' not found in header.");
+        }
+        return $pos;
+    }
+
+    private function slice(string $line, int $start, int $end): string
+    {
+        return $start >= strlen($line) ? '' : substr($line, $start, $end - $start);
+    }
+}
+
+final class EponVsolDriver
+{
+    public function __construct(
+        private readonly EponTransport $transport,
+        private readonly EponVsolParser $parser = new EponVsolParser(),
+        public readonly string $family = 'vsol_1601e'
+    ) {
+    }
+
+    /** @return array{model: string, sw_version: string, hw_version: string, serial: string} */
+    public function identify(): array
+    {
+        return $this->parser->parseVersion($this->transport->exec('show version'));
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function fetchSnapshot(): array
+    {
+        $this->transport->exec('terminal length 0');
+        $this->transport->exec('configure terminal');
+        try {
+            $status = $this->parser->parseStatusAll($this->transport->exec('show onu status all'));
+            $basic = $this->parser->parseBasicInfoAll($this->transport->exec('show onu basic-info all'));
+            $auth = $this->parser->parseAuthInfoAll($this->transport->exec('show onu auth-info all'));
+
+            $ponsSeen = [];
+            foreach ($status as $row) {
+                $ponsSeen[$row['pon']] = true;
+            }
+            $macTable = [];
+            foreach (array_keys($ponsSeen) as $pon) {
+                if ($pon < 1 || $pon > 4) {
+                    continue;
+                }
+                $this->transport->exec(sprintf('interface epon 0/%d', $pon));
+                try {
+                    foreach ($this->parser->parseMacAddressTable($this->transport->exec('show pon mac-address-table')) as $k => $macs) {
+                        $macTable[$k] = $macs;
+                    }
+                } finally {
+                    $this->transport->exec('exit');
+                }
+            }
+        } finally {
+            $this->transport->exec('exit');
+        }
+
+        $merged = [];
+        foreach ($status as $key => $row) {
+            $conn = $macTable[$key] ?? [];
+            $merged[] = array_merge(
+                $row,
+                [
+                    'connected_macs' => $conn !== [] ? implode(', ', $conn) : null,
+                    'connected_macs_norm' => $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null,
+                ],
+                $basic[$key] ?? ['vendor' => null, 'model' => null, 'hw_ver' => null, 'sw_ver' => null],
+                ['temp_c' => null, 'volt_v' => null, 'bias_ma' => null, 'tx_dbm' => null, 'rx_dbm' => null],
+                $auth[$key] ?? ['description' => null, 'type' => null]
+            );
+        }
+        return $merged;
+    }
+
+    /** @return array{rtt_tq: ?int, opm_diag: array<string, ?float>, vlan: array{mode: string, pvid: ?int, pri: ?int}, connected_macs: list<string>} */
+    public function fetchOnuLive(int $pon, int $onu): array
+    {
+        $this->assertPonAndOnu($pon, $onu);
+        $this->transport->exec('configure terminal');
+        $this->transport->exec(sprintf('interface epon 0/%d', $pon));
+        try {
+            $rttRaw = $this->transport->exec(sprintf('show onu %d rtt', $onu));
+            $opmRaw = $this->transport->exec(sprintf('show onu %d ctc opm_diag', $onu));
+            $vlanRaw = $this->transport->exec(sprintf('show onu %d ctc eth 1 vlan', $onu));
+            $macRaw = $this->transport->exec(sprintf('show onu %d mac-address-table', $onu));
+        } finally {
+            $this->transport->exec('exit');
+            $this->transport->exec('exit');
+        }
+
+        try {
+            $vlan = $this->parser->parseEthVlan($vlanRaw);
+        } catch (RuntimeException) {
+            throw new RuntimeException('ONU did not respond to live query (offline or rebooting).');
+        }
+
+        $macMap = $this->parser->parseMacAddressTable($macRaw);
+        return [
+            'rtt_tq' => $this->parser->parseRtt($rttRaw),
+            'opm_diag' => $this->parser->parseLiveOpmDiag($opmRaw),
+            'vlan' => $vlan,
+            'connected_macs' => $macMap[sprintf('EPON0/%d:%d', $pon, $onu)] ?? [],
+        ];
+    }
+
+    /** @return array{mode: string, pvid: ?int, pri: ?int} */
+    public function readOnuVlan(int $pon, int $onu): array
+    {
+        $this->assertPonAndOnu($pon, $onu);
+        $this->transport->exec('configure terminal');
+        $this->transport->exec(sprintf('interface epon 0/%d', $pon));
+        try {
+            $raw = $this->transport->exec(sprintf('show onu %d ctc eth 1 vlan', $onu));
+        } finally {
+            $this->transport->exec('exit');
+            $this->transport->exec('exit');
+        }
+        return $this->parser->parseEthVlan($raw);
+    }
+
+    /** @return array{commands: list<string>, raw_output: string} */
+    public function setOnuVlan(int $pon, int $onu, string $mode, ?int $vlan, int $pri): array
+    {
+        $this->assertPonAndOnu($pon, $onu);
+        if ($mode !== 'tag' && $mode !== 'transparent') {
+            throw new InvalidArgumentException("Invalid VLAN mode: {$mode}");
+        }
+        if ($mode === 'tag' && ($vlan === null || $vlan < 1 || $vlan > 4094)) {
+            throw new InvalidArgumentException('Tag mode requires a VLAN ID between 1 and 4094.');
+        }
+        if ($pri < 0 || $pri > 7) {
+            throw new InvalidArgumentException('Priority must be between 0 and 7.');
+        }
+
+        $commands = ['configure terminal', sprintf('interface epon 0/%d', $pon)];
+        if ($mode === 'tag') {
+            $commands[] = sprintf('onu %d ctc eth 1 vlan mode tag', $onu);
+            $commands[] = sprintf('onu %d ctc eth 1 vlan pvid %d pri %d', $onu, (int) $vlan, $pri);
+        } else {
+            $commands[] = sprintf('onu %d ctc eth 1 vlan mode transparent', $onu);
+        }
+        $commands[] = 'exit';
+        $commands[] = 'exit';
+
+        $raw = [];
+        foreach ($commands as $cmd) {
+            $raw[] = $this->transport->exec($cmd);
+        }
+        return ['commands' => $commands, 'raw_output' => implode("\n", $raw)];
+    }
+
+    /** @return array{commands: list<string>, raw_output: string} */
+    public function setOnuDescription(int $pon, int $onu, string $description): array
+    {
+        if (preg_match('/^[A-Za-z0-9._@-]{1,32}$/', $description) !== 1) {
+            throw new InvalidArgumentException('Description must be 1-32 chars (A-Za-z0-9._@-; no spaces).');
+        }
+        return $this->runOnuCommand($pon, $onu, sprintf('onu %d description %s', $onu, $description));
+    }
+
+    /** @return array{commands: list<string>, raw_output: string} */
+    public function rebootOnu(int $pon, int $onu): array
+    {
+        return $this->runOnuCommand($pon, $onu, sprintf('onu %d ctc reset', $onu));
+    }
+
+    /** @return array{commands: list<string>, raw_output: string} */
+    public function clearOnuMac(int $pon, int $onu): array
+    {
+        return $this->runOnuCommand($pon, $onu, sprintf('onu %d mac-address-table clean', $onu));
+    }
+
+    /** @return array<string, mixed> */
+    public function fetchSystemInfo(): array
+    {
+        $this->transport->exec('terminal length 0');
+        $this->transport->exec('configure terminal');
+        try {
+            $ver = $this->transport->exec('show version');
+            $time = $this->transport->exec('show sys running-time');
+            $mem = $this->transport->exec('show sys mem');
+        } finally {
+            $this->transport->exec('exit');
+        }
+        return $this->parser->parseSystemInfo($ver, $time, $mem);
+    }
+
+    public function saveConfig(): void
+    {
+        $this->transport->exec('write');
+    }
+
+    public function close(): void
+    {
+        $this->transport->close();
+    }
+
+    /** @return array{commands: list<string>, raw_output: string} */
+    private function runOnuCommand(int $pon, int $onu, string $onuCmd): array
+    {
+        $this->assertPonAndOnu($pon, $onu);
+        $commands = ['configure terminal', sprintf('interface epon 0/%d', $pon), $onuCmd, 'exit', 'exit'];
+        $raw = [];
+        foreach ($commands as $cmd) {
+            $raw[] = $this->transport->exec($cmd);
+        }
+        return ['commands' => $commands, 'raw_output' => implode("\n", $raw)];
+    }
+
+    private function assertPonAndOnu(int $pon, int $onu): void
+    {
+        if ($pon < 1 || $pon > 4) {
+            throw new InvalidArgumentException("PON must be 1..4, got {$pon}");
+        }
+        if ($onu < 1 || $onu > 255) {
+            throw new InvalidArgumentException("ONU must be 1..255, got {$onu}");
+        }
+    }
+}
+
+function epon_driver_for_olt(array $olt, bool $readOnly = true): EponVsolDriver
+{
+    $base = new EponTelnetTransport(
+        (string) $olt['host'],
+        (int) ($olt['port'] ?? 23),
+        (string) $olt['username'],
+        epon_decrypt((string) $olt['password_enc']),
+        isset($olt['enable_enc']) && $olt['enable_enc'] !== '' ? epon_decrypt((string) $olt['enable_enc']) : null
+    );
+
+    $transport = $readOnly ? new EponReadOnlyTransport($base) : $base;
+    $model = strtoupper((string) ($olt['model'] ?? ''));
+    $family = (str_contains($model, '1600D') || str_contains($model, 'EPON-OLT')) ? 'vsol_1600d' : 'vsol_1601e';
+
+    return new EponVsolDriver($transport, new EponVsolParser(), $family);
+}
+
+// ============================================================================
+// Engine (Alerts, Sync Worker, ONU Actions)
+// ============================================================================
+
+final class EponAlertsEngine
+{
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    public function evaluateAfterSync(int $oltId, bool $syncOk, ?DateTimeImmutable $now = null): void
+    {
+        $ts = $now ?? new DateTimeImmutable();
+        $nowStr = $ts->format('Y-m-d H:i:s');
+
+        $this->evaluateReachability($oltId, $syncOk, $nowStr);
+        if (!$syncOk) {
+            return;
+        }
+
+        $onus = $this->loadActiveOnus($oltId);
+        $suppressed = $this->evaluatePonOutages($oltId, $onus, $nowStr);
+
+        foreach ($onus as $onu) {
+            $dbId = (int) $onu['id'];
+            $pon = (int) $onu['pon'];
+            $onuNum = (int) $onu['onu_id'];
+            $status = (string) $onu['status'];
+            $rx = $onu['rx_dbm'] === null ? null : (float) $onu['rx_dbm'];
+            $color = epon_signal_color($rx);
+
+            $offStreak = (int) ($onu['offline_streak'] ?? 0);
+            $rxRedStreak = (int) ($onu['rx_red_streak'] ?? 0);
+            $rxOkStreak = (int) ($onu['rx_ok_streak'] ?? 0);
+
+            if ($status === 'offline') {
+                $offStreak++;
+                if ($offStreak >= 2 && !isset($suppressed[$dbId])) {
+                    $this->openOnce(
+                        $nowStr, 'onu_offline', 'warning', $oltId, $pon, $onuNum,
+                        "olt:{$oltId}:onu:{$pon}:{$onuNum}:offline",
+                        sprintf('PON %d ONU %d (%s) offline', $pon, $onuNum, (string) $onu['mac'])
+                    );
+                }
+            } else {
+                if ($offStreak >= 2) {
+                    $this->resolveGroup($nowStr, "olt:{$oltId}:onu:{$pon}:{$onuNum}:offline");
+                    $this->createEvent(
+                        $nowStr, 'onu_online', 'info', $oltId, $pon, $onuNum, null,
+                        sprintf('PON %d ONU %d (%s) back online', $pon, $onuNum, (string) $onu['mac'])
+                    );
+                }
+                $offStreak = 0;
+            }
+
+            if ($status === 'online' && $color === 'red') {
+                $rxRedStreak++;
+                $rxOkStreak = 0;
+                if ($rxRedStreak >= 2) {
+                    $this->openOnce(
+                        $nowStr, 'rx_red', 'warning', $oltId, $pon, $onuNum,
+                        "olt:{$oltId}:onu:{$pon}:{$onuNum}:rx_red",
+                        sprintf('PON %d ONU %d Rx power red (%.2f dBm)', $pon, $onuNum, (float) $rx)
+                    );
+                }
+            } elseif ($status === 'online') {
+                $rxRedStreak = 0;
+                $rxOkStreak++;
+                $rxKey = "olt:{$oltId}:onu:{$pon}:{$onuNum}:rx_red";
+                if ($rxOkStreak >= 2 && $this->hasOpenGroup($rxKey)) {
+                    $this->resolveGroup($nowStr, $rxKey);
+                    $this->createEvent(
+                        $nowStr, 'rx_recovered', 'info', $oltId, $pon, $onuNum, null,
+                        sprintf('PON %d ONU %d Rx power recovered (%.2f dBm)', $pon, $onuNum, (float) ($rx ?? 0.0))
+                    );
+                }
+            } else {
+                $rxRedStreak = 0;
+                $rxOkStreak = 0;
+            }
+
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO tbl_epon_onu_alert_state (onu_id, offline_streak, rx_red_streak, rx_ok_streak)
+                 VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE offline_streak = VALUES(offline_streak),
+                                         rx_red_streak = VALUES(rx_red_streak),
+                                         rx_ok_streak = VALUES(rx_ok_streak)'
+            );
+            $stmt->execute([$dbId, $offStreak, $rxRedStreak, $rxOkStreak]);
+        }
+    }
+
+    /** @param list<array<string, mixed>> $onus @return array<int, true> */
+    private function evaluatePonOutages(int $oltId, array $onus, string $nowStr): array
+    {
+        $byPon = [];
+        foreach ($onus as $onu) {
+            $byPon[(int) $onu['pon']][] = $onu;
+        }
+
+        $suppressed = [];
+        foreach ($byPon as $pon => $ponOnus) {
+            $threshold = max(5, (int) ceil(count($ponOnus) * 0.30));
+            $deregList = [];
+            foreach ($ponOnus as $onu) {
+                if ($onu['status'] === 'offline' && is_string($onu['last_dereg_at']) && $onu['last_dereg_at'] !== '') {
+                    $t = strtotime($onu['last_dereg_at']);
+                    if ($t !== false) {
+                        $deregList[] = ['onu' => $onu, 'ts' => $t];
+                    }
+                }
+            }
+            if (count($deregList) < $threshold) {
+                continue;
+            }
+
+            usort($deregList, static fn (array $a, array $b): int => $a['ts'] <=> $b['ts']);
+            $best = [];
+            $n = count($deregList);
+            for ($i = 0; $i < $n; $i++) {
+                $cluster = [];
+                $start = $deregList[$i]['ts'];
+                for ($j = $i; $j < $n && ($deregList[$j]['ts'] - $start) <= 180; $j++) {
+                    $cluster[] = $deregList[$j];
+                }
+                if (count($cluster) > count($best)) {
+                    $best = $cluster;
+                }
+            }
+            if (count($best) < $threshold) {
+                continue;
+            }
+
+            $earliest = $best[0]['ts'];
+            $reasons = [];
+            foreach ($best as $item) {
+                $suppressed[(int) $item['onu']['id']] = true;
+                $r = (string) ($item['onu']['last_dereg_reason'] ?? 'Unknown');
+                $reasons[$r] = ($reasons[$r] ?? 0) + 1;
+            }
+            arsort($reasons);
+            $parts = [];
+            foreach ($reasons as $r => $cnt) {
+                $parts[] = "{$r}: {$cnt}";
+            }
+
+            $this->openOnce(
+                $nowStr, 'pon_outage', 'critical', $oltId, $pon, null,
+                "olt:{$oltId}:pon:{$pon}:outage:" . date('YmdHi', $earliest),
+                sprintf('PON %d: %d ONUs offline since %s (%s)', $pon, count($best), date('H:i', $earliest), implode(', ', $parts))
+            );
+        }
+
+        return $suppressed;
+    }
+
+    private function evaluateReachability(int $oltId, bool $syncOk, string $nowStr): void
+    {
+        $key = "olt:{$oltId}:unreachable";
+        if ($syncOk) {
+            $this->resolveGroup($nowStr, $key);
+            return;
+        }
+        $stmt = $this->pdo->prepare('SELECT ok FROM tbl_epon_sync_runs WHERE olt_id = ? ORDER BY id DESC LIMIT 2');
+        $stmt->execute([$oltId]);
+        $runs = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        if (count($runs) >= 2 && (int) $runs[0] === 0 && (int) $runs[1] === 0) {
+            $this->openOnce($nowStr, 'olt_unreachable', 'critical', $oltId, null, null, $key, "OLT #{$oltId} unreachable (2 failed syncs)");
+        }
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function loadActiveOnus(int $oltId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT o.id, o.pon, o.onu_id, o.mac, o.status, o.rx_dbm, o.last_dereg_at, o.last_dereg_reason,
+                    s.offline_streak, s.rx_red_streak, s.rx_ok_streak
+             FROM tbl_epon_onus o
+             LEFT JOIN tbl_epon_onu_alert_state s ON s.onu_id = o.id
+             WHERE o.olt_id = ? AND o.missing_since IS NULL'
+        );
+        $stmt->execute([$oltId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function hasOpenGroup(string $groupKey): bool
+    {
+        $stmt = $this->pdo->prepare('SELECT 1 FROM tbl_epon_events WHERE group_key = ? AND resolved_at IS NULL LIMIT 1');
+        $stmt->execute([$groupKey]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    private function openOnce(string $ts, string $type, string $severity, int $oltId, ?int $pon, ?int $onuId, string $groupKey, string $message): void
+    {
+        if (!$this->hasOpenGroup($groupKey)) {
+            $this->createEvent($ts, $type, $severity, $oltId, $pon, $onuId, $groupKey, $message);
+        }
+    }
+
+    private function createEvent(string $ts, string $type, string $severity, int $oltId, ?int $pon, ?int $onuId, ?string $groupKey, string $message): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO tbl_epon_events (ts, type, severity, olt_id, pon, onu_id, group_key, message) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([$ts, $type, $severity, $oltId, $pon, $onuId, $groupKey, $message]);
+    }
+
+    private function resolveGroup(string $ts, string $groupKey): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE tbl_epon_events SET resolved_at = ? WHERE group_key = ? AND resolved_at IS NULL');
+        $stmt->execute([$ts, $groupKey]);
+    }
+}
+
+final class EponSyncWorker
+{
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly ?EponAlertsEngine $alerts = null
+    ) {
+    }
+
+    /** @return array{ok: bool, rows: int, error: ?string, skipped?: bool} */
+    public function syncOlt(int $oltId, EponVsolDriver $driver, ?DateTimeImmutable $now = null): array
+    {
+        $alerts = $this->alerts ?? new EponAlertsEngine($this->pdo);
+
+        try {
+            return epon_with_lock($oltId, function () use ($oltId, $driver, $now, $alerts): array {
+                $startedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+                try {
+                    $snapshot = $driver->fetchSnapshot();
+                    $count = count($snapshot);
+                    $prevActive = $this->countActiveOnus($oltId);
+
+                    if ($prevActive > 0 && $count < ($prevActive * 0.5)) {
+                        throw new RuntimeException("Snapshot count dropped by >50% ({$count} vs previous {$prevActive}); aborting.");
+                    }
+
+                    $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+                    $this->applySnapshot($oltId, $snapshot, $finishedAt);
+                    $this->refreshIdentity($oltId, $driver);
+                    $this->recordRun($oltId, $startedAt, $finishedAt, true, $count, null);
+                    $alerts->evaluateAfterSync($oltId, true, $now);
+
+                    return ['ok' => true, 'rows' => $count, 'error' => null];
+                } catch (Throwable $e) {
+                    $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+                    $this->recordRun($oltId, $startedAt, $finishedAt, false, 0, $e->getMessage());
+                    $alerts->evaluateAfterSync($oltId, false, $now);
+
+                    return ['ok' => false, 'rows' => 0, 'error' => $e->getMessage()];
+                } finally {
+                    $driver->close();
+                }
+            }, true);
+        } catch (EponLockBusyException) {
+            $driver->close();
+            return ['ok' => false, 'skipped' => true, 'rows' => 0, 'error' => 'Sync already in progress for this OLT.'];
+        }
+    }
+
+    /** @param list<array<string, mixed>> $snapshot */
+    private function applySnapshot(int $oltId, array $snapshot, string $nowStr): void
+    {
+        $existing = [];
+        $stmt = $this->pdo->prepare('SELECT * FROM tbl_epon_onus WHERE olt_id = ?');
+        $stmt->execute([$oltId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $existing[$row['pon'] . ':' . $row['onu_id']] = $row;
+        }
+
+        $seen = [];
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($snapshot as $row) {
+                $key = ((int) $row['pon']) . ':' . ((int) $row['onu_id']);
+                $seen[$key] = true;
+                $prev = $existing[$key] ?? null;
+
+                if ($prev === null) {
+                    $dbId = $this->insertOnu($oltId, $row, $nowStr);
+                    $this->insertMetric($dbId, $nowStr, (string) $row['status'], $row['rx_dbm'], $row['tx_dbm'], (int) $row['distance_m']);
+                    continue;
+                }
+
+                $dbId = (int) $prev['id'];
+                if ($this->rowChanged($prev, $row)) {
+                    $this->updateOnu($dbId, $row, $nowStr);
+                } else {
+                    $this->pdo->prepare('UPDATE tbl_epon_onus SET last_seen = ? WHERE id = ?')->execute([$nowStr, $dbId]);
+                }
+
+                if ($this->shouldRecordMetric($dbId, $prev, $row, $nowStr)) {
+                    $this->insertMetric($dbId, $nowStr, (string) $row['status'], $row['rx_dbm'], $row['tx_dbm'], (int) $row['distance_m']);
+                }
+            }
+
+            foreach ($existing as $key => $prev) {
+                if (!isset($seen[$key]) && $prev['missing_since'] === null) {
+                    $this->pdo->prepare('UPDATE tbl_epon_onus SET missing_since = ? WHERE id = ?')
+                        ->execute([$nowStr, (int) $prev['id']]);
+                }
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function countActiveOnus(int $oltId): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM tbl_epon_onus WHERE olt_id = ? AND missing_since IS NULL');
+        $stmt->execute([$oltId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** @param array<string, mixed> $row */
+    private function insertOnu(int $oltId, array $row, string $nowStr): int
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO tbl_epon_onus (
+                olt_id, pon, onu_id, mac, mac_norm, connected_macs, connected_macs_norm,
+                status, distance_m, uptime_sec, last_reg_at, last_dereg_at, last_dereg_reason,
+                vendor, model, hw_ver, sw_ver, description, type,
+                rx_dbm, tx_dbm, temp_c, volt_v, bias_ma, first_seen, last_seen, missing_since
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
+        );
+        $stmt->execute([
+            $oltId, $row['pon'], $row['onu_id'],
+            epon_utf8_nn((string) $row['mac']), epon_utf8_nn((string) $row['mac_norm']),
+            epon_utf8($row['connected_macs'] ?? null), epon_utf8($row['connected_macs_norm'] ?? null),
+            epon_utf8_nn((string) $row['status']), (int) $row['distance_m'], (int) $row['uptime_sec'],
+            $this->mysqlDt($row['last_reg_at'] ?? null), $this->mysqlDt($row['last_dereg_at'] ?? null),
+            epon_utf8($row['last_dereg_reason'] ?? null),
+            epon_utf8($row['vendor'] ?? null), epon_utf8($row['model'] ?? null),
+            epon_utf8($row['hw_ver'] ?? null), epon_utf8($row['sw_ver'] ?? null),
+            epon_utf8($row['description'] ?? null), epon_utf8($row['type'] ?? null),
+            $row['rx_dbm'], $row['tx_dbm'], $row['temp_c'], $row['volt_v'], $row['bias_ma'],
+            $nowStr, $nowStr,
+        ]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /** @param array<string, mixed> $row */
+    private function updateOnu(int $dbId, array $row, string $nowStr): void
+    {
+        $statusVal = epon_utf8_nn((string) $row['status']);
+        $stmt = $this->pdo->prepare(
+            'UPDATE tbl_epon_onus SET
+                mac = ?, mac_norm = ?, connected_macs = ?, connected_macs_norm = ?, status = ?,
+                distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END, uptime_sec = ?,
+                last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
+                vendor = ?, model = ?, hw_ver = ?, sw_ver = ?, description = ?, type = ?,
+                rx_dbm = CASE WHEN ? = "online" THEN COALESCE(?, rx_dbm) ELSE ? END,
+                tx_dbm = CASE WHEN ? = "online" THEN COALESCE(?, tx_dbm) ELSE ? END,
+                temp_c = CASE WHEN ? = "online" THEN COALESCE(?, temp_c) ELSE ? END,
+                volt_v = CASE WHEN ? = "online" THEN COALESCE(?, volt_v) ELSE ? END,
+                bias_ma = CASE WHEN ? = "online" THEN COALESCE(?, bias_ma) ELSE ? END,
+                last_seen = ?, missing_since = NULL
+            WHERE id = ?'
+        );
+        $stmt->execute([
+            epon_utf8_nn((string) $row['mac']), epon_utf8_nn((string) $row['mac_norm']),
+            epon_utf8($row['connected_macs'] ?? null), epon_utf8($row['connected_macs_norm'] ?? null),
+            $statusVal, (int) $row['distance_m'], (int) $row['distance_m'], (int) $row['uptime_sec'],
+            $this->mysqlDt($row['last_reg_at'] ?? null), $this->mysqlDt($row['last_dereg_at'] ?? null),
+            epon_utf8($row['last_dereg_reason'] ?? null),
+            epon_utf8($row['vendor'] ?? null), epon_utf8($row['model'] ?? null),
+            epon_utf8($row['hw_ver'] ?? null), epon_utf8($row['sw_ver'] ?? null),
+            epon_utf8($row['description'] ?? null), epon_utf8($row['type'] ?? null),
+            $statusVal, $row['rx_dbm'], $row['rx_dbm'],
+            $statusVal, $row['tx_dbm'], $row['tx_dbm'],
+            $statusVal, $row['temp_c'], $row['temp_c'],
+            $statusVal, $row['volt_v'], $row['volt_v'],
+            $statusVal, $row['bias_ma'], $row['bias_ma'],
+            $nowStr, $dbId,
+        ]);
+    }
+
+    /** @param array<string, mixed> $prev @param array<string, mixed> $row */
+    private function rowChanged(array $prev, array $row): bool
+    {
+        if ($prev['missing_since'] !== null) {
+            return true;
+        }
+        foreach (['mac', 'mac_norm', 'connected_macs', 'connected_macs_norm', 'status', 'last_dereg_reason', 'vendor', 'model', 'hw_ver', 'sw_ver', 'description', 'type'] as $f) {
+            if (($prev[$f] ?? null) !== ($row[$f] ?? null)) {
+                return true;
+            }
+        }
+        foreach (['last_reg_at', 'last_dereg_at'] as $f) {
+            if (($prev[$f] ?? null) !== $this->mysqlDt($row[$f] ?? null)) {
+                return true;
+            }
+        }
+        if (((int) $row['distance_m'] > 0 && (int) $prev['distance_m'] !== (int) $row['distance_m']) || (int) $prev['uptime_sec'] !== (int) $row['uptime_sec']) {
+            return true;
+        }
+        foreach (['rx_dbm', 'tx_dbm', 'temp_c', 'volt_v', 'bias_ma'] as $f) {
+            $a = $prev[$f] === null ? null : (float) $prev[$f];
+            $b = $row[$f] === null ? null : (float) $row[$f];
+            if ($row['status'] === 'online' && $b === null) {
+                continue;
+            }
+            if ($a !== $b) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @param array<string, mixed> $prev @param array<string, mixed> $row */
+    private function shouldRecordMetric(int $onuDbId, array $prev, array $row, string $nowStr): bool
+    {
+        if ($prev['status'] !== $row['status']) {
+            return true;
+        }
+        $prevRx = $prev['rx_dbm'] === null ? null : (float) $prev['rx_dbm'];
+        $currRx = $row['rx_dbm'] === null ? null : (float) $row['rx_dbm'];
+        if (($prevRx === null) !== ($currRx === null)) {
+            return true;
+        }
+        if ($prevRx !== null && $currRx !== null && abs($currRx - $prevRx) > 1.0) {
+            return true;
+        }
+        $stmt = $this->pdo->prepare('SELECT MAX(ts) FROM tbl_epon_onu_metrics WHERE onu_id = ?');
+        $stmt->execute([$onuDbId]);
+        $lastTs = $stmt->fetchColumn();
+        return !is_string($lastTs) || $lastTs === '' || (strtotime($nowStr) - strtotime($lastTs)) >= 3600;
+    }
+
+    private function insertMetric(int $onuDbId, string $ts, string $status, mixed $rx, mixed $tx, int $dist): void
+    {
+        $this->pdo->prepare('INSERT INTO tbl_epon_onu_metrics (onu_id, ts, status, rx_dbm, tx_dbm, distance_m) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$onuDbId, $ts, $status, $rx, $tx, $dist]);
+    }
+
+    private function refreshIdentity(int $oltId, EponVsolDriver $driver): void
+    {
+        try {
+            $id = $driver->identify();
+        } catch (Throwable) {
+            return;
+        }
+        $model = trim(epon_utf8_nn($id['model']));
+        $sw = trim(epon_utf8_nn($id['sw_version']));
+        if ($model !== '' || $sw !== '') {
+            $this->pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version) WHERE id = ?')
+                ->execute([$model, $sw, $oltId]);
+        }
+    }
+
+    private function recordRun(int $oltId, string $start, string $finish, bool $ok, int $rows, ?string $error): void
+    {
+        $this->pdo->prepare('INSERT INTO tbl_epon_sync_runs (olt_id, started_at, finished_at, ok, `rows`, error) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$oltId, $start, $finish, $ok ? 1 : 0, $rows, epon_utf8($error)]);
+        $this->pdo->prepare('UPDATE tbl_epon_olts SET last_sync_at = ?, status = ? WHERE id = ?')
+            ->execute([$finish, $ok ? 'ok' : 'error', $oltId]);
+    }
+
+    private function mysqlDt(mixed $value): ?string
+    {
+        return (is_string($value) && $value !== '') ? str_replace('/', '-', $value) : null;
+    }
+}
+
+final class EponOnuActions
+{
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    /** @return array{ok: bool, audit_id: int, error?: string} */
+    public function changeVlan(int $onuDbId, int $ispId, int $userId, string $username, string $ip): array
+    {
+        $onu = $this->loadOnu($onuDbId);
+        $ispStmt = $this->pdo->prepare('SELECT * FROM tbl_epon_isps WHERE id = ? AND enabled = 1 LIMIT 1');
+        $ispStmt->execute([$ispId]);
+        $isp = $ispStmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($isp)) {
+            throw new InvalidArgumentException('ISP / VLAN profile not found or disabled.');
+        }
+        if ($isp['olt_id'] !== null && (int) $isp['olt_id'] !== (int) $onu['olt_id']) {
+            throw new InvalidArgumentException('VLAN profile belongs to a different OLT.');
+        }
+
+        $target = [
+            'mode' => (string) $isp['mode'],
+            'pvid' => $isp['mode'] === 'tag' ? (int) $isp['vlan_id'] : null,
+            'pri' => $isp['mode'] === 'tag' ? (int) $isp['pri'] : null,
+        ];
+
+        return $this->applyVlan($onu, $target, $ispId, 'change_vlan', $userId, $username, $ip);
+    }
+
+    /** @return array{ok: bool, audit_id: int, error?: string} */
+    public function updateDescription(int $onuDbId, string $description, int $userId, string $username, string $ip): array
+    {
+        $clean = trim($description);
+        if (preg_match('/^[A-Za-z0-9._@-]{1,32}$/', $clean) !== 1) {
+            throw new InvalidArgumentException('Description must be 1-32 chars (A-Za-z0-9._@-; no spaces).');
+        }
+        $onu = $this->loadOnu($onuDbId);
+
+        return $this->runLocked($onu, 'change_description', $userId, $username, $ip, function (EponVsolDriver $d) use ($onu, $onuDbId, $clean): array {
+            $res = $d->setOnuDescription((int) $onu['pon'], (int) $onu['onu_id'], $clean);
+            $d->saveConfig();
+            $res['commands'][] = 'write';
+            $this->pdo->prepare('UPDATE tbl_epon_onus SET description = ? WHERE id = ?')->execute([$clean, $onuDbId]);
+            return $res + ['before' => ['description' => $onu['description']], 'after' => ['description' => $clean]];
+        });
+    }
+
+    /** @return array{ok: bool, audit_id: int, error?: string} */
+    public function rebootOnu(int $onuDbId, int $userId, string $username, string $ip): array
+    {
+        $onu = $this->loadOnu($onuDbId);
+        return $this->runLocked($onu, 'onu_reboot', $userId, $username, $ip, static fn (EponVsolDriver $d): array => $d->rebootOnu((int) $onu['pon'], (int) $onu['onu_id']));
+    }
+
+    /** @return array{ok: bool, audit_id: int, error?: string} */
+    public function clearOnuMac(int $onuDbId, int $userId, string $username, string $ip): array
+    {
+        $onu = $this->loadOnu($onuDbId);
+        return $this->runLocked($onu, 'onu_clear_mac', $userId, $username, $ip, static fn (EponVsolDriver $d): array => $d->clearOnuMac((int) $onu['pon'], (int) $onu['onu_id']));
+    }
+
+    /** @param array<string, mixed> $onu @param array{mode: string, pvid: ?int, pri: ?int} $target @return array{ok: bool, audit_id: int, error?: string} */
+    private function applyVlan(array $onu, array $target, ?int $ispId, string $action, int $userId, string $username, string $ip): array
+    {
+        $oltId = (int) $onu['olt_id'];
+        $pon = (int) $onu['pon'];
+        $onuNum = (int) $onu['onu_id'];
+        $dbId = (int) $onu['id'];
+
+        return epon_with_lock($oltId, function () use ($onu, $oltId, $pon, $onuNum, $dbId, $target, $ispId, $action, $userId, $username, $ip): array {
+            $driver = epon_driver_for_olt($onu, false);
+            $commands = [];
+            $raw = [];
+            $result = 'ok';
+            $error = null;
+            $before = ['mode' => null, 'pvid' => null, 'pri' => null];
+            $after = $before;
+
+            try {
+                $before = $driver->readOnuVlan($pon, $onuNum);
+                if ($this->vlanEquals($before, $target)) {
+                    throw new InvalidArgumentException('Target VLAN matches current ONU VLAN configuration.');
+                }
+
+                $write = $driver->setOnuVlan($pon, $onuNum, $target['mode'], $target['pvid'], $target['pri'] ?? 1);
+                $commands = $write['commands'];
+                $raw[] = $write['raw_output'];
+
+                $verified = $driver->readOnuVlan($pon, $onuNum);
+                if (!$this->vlanEquals($verified, $target)) {
+                    $result = 'failed';
+                    $error = 'VLAN verification failed; auto-restored previous config.';
+                    $restore = $driver->setOnuVlan($pon, $onuNum, $before['mode'], $before['pvid'], $before['pri'] ?? 1);
+                    $commands = array_merge($commands, $restore['commands']);
+                    $raw[] = $restore['raw_output'];
+                    $after = $before;
+                } else {
+                    $driver->saveConfig();
+                    $commands[] = 'write';
+                    $after = $verified;
+                    $this->pdo->prepare('UPDATE tbl_epon_onus SET vlan_mode = ?, pvid = ?, pri = ?, isp_id = ?, vlan_checked_at = ? WHERE id = ?')
+                        ->execute([$verified['mode'], $verified['pvid'], $verified['pri'], $ispId, date('Y-m-d H:i:s'), $dbId]);
+                }
+            } catch (Throwable $e) {
+                $result = 'failed';
+                $error = $e->getMessage();
+            } finally {
+                $driver->close();
+            }
+
+            $auditId = epon_audit_log(
+                $this->pdo, $userId, $username, $ip, $action, $result,
+                $oltId, $pon, $onuNum, (string) $onu['mac'],
+                $before, $after, $commands, implode("\n", $raw), $error
+            );
+
+            return $result === 'ok'
+                ? ['ok' => true, 'audit_id' => $auditId]
+                : ['ok' => false, 'audit_id' => $auditId, 'error' => $error ?? 'Change failed.'];
+        });
+    }
+
+    /** @param array<string, mixed> $onu @param callable(EponVsolDriver): array<string, mixed> $fn @return array{ok: bool, audit_id: int, error?: string} */
+    private function runLocked(array $onu, string $action, int $userId, string $username, string $ip, callable $fn): array
+    {
+        $oltId = (int) $onu['olt_id'];
+        return epon_with_lock($oltId, function () use ($onu, $oltId, $action, $userId, $username, $ip, $fn): array {
+            $driver = epon_driver_for_olt($onu, false);
+            $commands = [];
+            $raw = '';
+            $before = null;
+            $after = null;
+            $result = 'ok';
+            $error = null;
+
+            try {
+                $res = $fn($driver);
+                $commands = $res['commands'] ?? [];
+                $raw = (string) ($res['raw_output'] ?? '');
+                $before = $res['before'] ?? null;
+                $after = $res['after'] ?? null;
+            } catch (Throwable $e) {
+                $result = 'failed';
+                $error = $e->getMessage();
+            } finally {
+                $driver->close();
+            }
+
+            $auditId = epon_audit_log(
+                $this->pdo, $userId, $username, $ip, $action, $result,
+                $oltId, (int) $onu['pon'], (int) $onu['onu_id'], (string) $onu['mac'],
+                $before, $after, $commands, $raw, $error
+            );
+
+            return $result === 'ok'
+                ? ['ok' => true, 'audit_id' => $auditId]
+                : ['ok' => false, 'audit_id' => $auditId, 'error' => $error ?? 'Action failed.'];
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function loadOnu(int $onuDbId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT o.*, l.host, l.port, l.transport, l.username, l.password_enc, l.enable_enc, l.model AS olt_model
+             FROM tbl_epon_onus o
+             JOIN tbl_epon_olts l ON l.id = o.olt_id
+             WHERE o.id = ? LIMIT 1'
+        );
+        $stmt->execute([$onuDbId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            throw new InvalidArgumentException('ONU not found.');
+        }
+        if ($row['missing_since'] !== null) {
+            throw new InvalidArgumentException('Cannot perform action on a missing ONU.');
+        }
+        return $row;
+    }
+
+    /** @param array{mode: ?string, pvid: ?int, pri: ?int} $a @param array{mode: string, pvid: ?int, pri: ?int} $b */
+    private function vlanEquals(array $a, array $b): bool
+    {
+        if ($a['mode'] !== $b['mode']) {
+            return false;
+        }
+        return $a['mode'] === 'transparent' || ($a['pvid'] === $b['pvid'] && $a['pri'] === $b['pri']);
+    }
+}
+
+// ============================================================================
+// Admin Routes & Views
+// ============================================================================
+
+function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): array
+{
+    global $ui;
+    _admin();
+    $adminObj = Admin::_info();
+    $admin = (is_object($adminObj) && method_exists($adminObj, 'as_array'))
+        ? $adminObj->as_array()
+        : (array) $adminObj;
+
+    if ($requireAdmin && !epon_is_admin($admin)) {
+        _alert(Lang::T('You do not have permission to access this page'), 'danger', 'plugin/eponmanager');
+        exit;
+    }
+    if (!epon_can_view($admin)) {
+        _alert(Lang::T('You do not have permission to access this page'), 'danger', 'dashboard');
+        exit;
+    }
+
+    $ui->assign('_title', $title);
+    $ui->assign('_system_menu', 'eponmanager');
+    $ui->assign('_admin', $admin);
+    $ui->assign('epon_tab', $tab);
+    $ui->assign('epon_version', EPON_MANAGER_VERSION);
+    $ui->assign('epon_is_admin', epon_is_admin($admin));
+    $ui->assign('epon_can_debug', epon_can_debug($admin));
+    $ui->assign('epon_csrf', epon_csrf_token());
+    $ui->assign('epon_open_alerts', epon_open_alerts_count());
+    $ui->assign('epon_cron_cmd', '*/5 * * * * php ' . __FILE__ . ' --cron >> /var/log/epon_sync.log 2>&1');
+
+    return $admin;
+}
+
+function epon_render(string $template): void
+{
+    global $ui;
+    $ui->assign('epon_nav_tpl', EPON_PLUGIN_DIR . '/ui/eponmanager/_nav.tpl');
+    $ui->display(EPON_PLUGIN_DIR . '/ui/eponmanager/' . $template);
+}
+
+function epon_require_post_csrf(string $redirectUrl): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        r2($redirectUrl, 'e', Lang::T('Invalid request method.'));
+        exit;
+    }
+    if (!epon_verify_csrf((string) ($_POST['csrf_token'] ?? ''))) {
+        r2($redirectUrl, 'e', Lang::T('Security token expired. Please try again.'));
+        exit;
+    }
+}
+
+function eponmanager(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('EPON Manager'), 'dashboard');
+
+    $pdo = ORM::get_db();
+    $stats = $pdo->query(
+        "SELECT COUNT(*) AS total,
+                SUM(CASE WHEN status = 'online' THEN 1 ELSE 0 END) AS online_count,
+                SUM(CASE WHEN status = 'offline' THEN 1 ELSE 0 END) AS offline_count,
+                SUM(CASE WHEN status = 'online' AND (rx_dbm < -26 OR rx_dbm > -7) THEN 1 ELSE 0 END) AS rx_red
+         FROM tbl_epon_onus WHERE missing_since IS NULL"
+    )->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'online_count' => 0, 'offline_count' => 0, 'rx_red' => 0];
+
+    $olts = $pdo->query(
+        "SELECT l.*,
+                COUNT(o.id) AS onu_total,
+                SUM(CASE WHEN o.status = 'online' THEN 1 ELSE 0 END) AS onu_online,
+                SUM(CASE WHEN o.status = 'offline' THEN 1 ELSE 0 END) AS onu_offline
+         FROM tbl_epon_olts l
+         LEFT JOIN tbl_epon_onus o ON o.olt_id = l.id AND o.missing_since IS NULL
+         GROUP BY l.id
+         ORDER BY l.id ASC"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $recentEvents = $pdo->query(
+        'SELECT e.*, l.name AS olt_name
+         FROM tbl_epon_events e
+         LEFT JOIN tbl_epon_olts l ON l.id = e.olt_id
+         WHERE e.resolved_at IS NULL
+         ORDER BY e.ts DESC LIMIT 8'
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $ui->assign('stats', $stats);
+    $ui->assign('olts', $olts);
+    $ui->assign('recent_events', $recentEvents);
+    epon_render('dashboard.tpl');
+}
+
+function eponmanager_olts(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('OLT Devices'), 'olts', true);
+    $pdo = ORM::get_db();
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        epon_require_post_csrf(epon_url('plugin/eponmanager_olts'));
+        $action = (string) ($_POST['action'] ?? '');
+
+        if ($action === 'delete') {
+            $id = (int) ($_POST['id'] ?? 0);
+            if ($id > 0) {
+                $pdo->prepare('DELETE FROM tbl_epon_olts WHERE id = ?')->execute([$id]);
+                r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT deleted.'));
+                exit;
+            }
+        }
+
+        if ($action === 'test') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($olt)) {
+                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('OLT not found.'));
+                exit;
+            }
+            try {
+                $info = epon_with_lock($id, static function () use ($olt): array {
+                    $driver = epon_driver_for_olt($olt, true);
+                    try {
+                        return $driver->identify();
+                    } finally {
+                        $driver->close();
+                    }
+                });
+                $pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version), status = "ok" WHERE id = ?')
+                    ->execute([$info['model'], $info['sw_version'], $id]);
+                r2(U . 'plugin/eponmanager_olts', 's', "Connected: {$info['model']} ({$info['sw_version']})");
+                exit;
+            } catch (Throwable $e) {
+                r2(U . 'plugin/eponmanager_olts', 'e', 'Connection failed: ' . $e->getMessage());
+                exit;
+            }
+        }
+
+        if ($action === 'save') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $name = trim((string) ($_POST['name'] ?? ''));
+            $host = trim((string) ($_POST['host'] ?? ''));
+            $port = max(1, min(65535, (int) ($_POST['port'] ?? 23)));
+            $username = trim((string) ($_POST['username'] ?? ''));
+            $password = (string) ($_POST['password'] ?? '');
+            $enablePass = (string) ($_POST['enable_password'] ?? '');
+            $model = trim((string) ($_POST['model'] ?? ''));
+
+            if ($name === '' || $host === '' || $username === '') {
+                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Name, host, and username are required.'));
+                exit;
+            }
+
+            if ($id > 0) {
+                if ($password !== '') {
+                    $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, password_enc=?, model=? WHERE id=?')
+                        ->execute([$name, $host, $port, $username, epon_encrypt($password), $model !== '' ? $model : null, $id]);
+                } else {
+                    $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, model=? WHERE id=?')
+                        ->execute([$name, $host, $port, $username, $model !== '' ? $model : null, $id]);
+                }
+                if ($enablePass !== '') {
+                    $pdo->prepare('UPDATE tbl_epon_olts SET enable_enc=? WHERE id=?')
+                        ->execute([epon_encrypt($enablePass), $id]);
+                }
+                r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT updated.'));
+                exit;
+            }
+
+            if ($password === '') {
+                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Password is required for a new OLT.'));
+                exit;
+            }
+            $pdo->prepare('INSERT INTO tbl_epon_olts (name, host, port, transport, username, password_enc, enable_enc, model) VALUES (?, ?, ?, "telnet", ?, ?, ?, ?)')
+                ->execute([$name, $host, $port, $username, epon_encrypt($password), $enablePass !== '' ? epon_encrypt($enablePass) : null, $model !== '' ? $model : null]);
+            r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT added.'));
+            exit;
+        }
+    }
+
+    $olts = $pdo->query('SELECT id, name, host, port, transport, username, model, sw_version, last_sync_at, status FROM tbl_epon_olts ORDER BY id ASC')
+        ->fetchAll(PDO::FETCH_ASSOC);
+    $ui->assign('olts', $olts);
+    epon_render('olts.tpl');
+}
+
+function eponmanager_onus(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('ONU Search'), 'onus');
+    $pdo = ORM::get_db();
+
+    $q = trim((string) ($_GET['q'] ?? ''));
+    $oltFilter = (int) ($_GET['olt_id'] ?? 0);
+    $statusFilter = (string) ($_GET['status'] ?? '');
+    $macNorm = epon_normalize_mac($q);
+
+    $where = ['o.missing_since IS NULL'];
+    $params = [];
+
+    if ($oltFilter > 0) {
+        $where[] = 'o.olt_id = ?';
+        $params[] = $oltFilter;
+    }
+    if ($statusFilter === 'online' || $statusFilter === 'offline') {
+        $where[] = 'o.status = ?';
+        $params[] = $statusFilter;
+    }
+    if ($q !== '') {
+        if ($macNorm !== '' && strlen($macNorm) >= 2 && ctype_xdigit($macNorm)) {
+            $like = '%' . $macNorm . '%';
+            $where[] = '(o.mac_norm LIKE ? OR o.connected_macs_norm LIKE ? OR o.description LIKE ?)';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = '%' . $q . '%';
+        } else {
+            $where[] = 'o.description LIKE ?';
+            $params[] = '%' . $q . '%';
+        }
+    }
+
+    $sql = 'SELECT o.*, l.name AS olt_name, i.name AS isp_name
+            FROM tbl_epon_onus o
+            JOIN tbl_epon_olts l ON l.id = o.olt_id
+            LEFT JOIN tbl_epon_isps i ON i.id = o.isp_id
+            WHERE ' . implode(' AND ', $where) . '
+            ORDER BY o.olt_id ASC, o.pon ASC, o.onu_id ASC
+            LIMIT 200';
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $onus = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($onus as &$row) {
+        $rx = $row['rx_dbm'] === null ? null : (float) $row['rx_dbm'];
+        $row['signal'] = epon_signal_meta($rx);
+        $row['uptime_human'] = epon_format_uptime((int) $row['uptime_sec']);
+    }
+    unset($row);
+
+    $olts = $pdo->query('SELECT id, name FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+    $ui->assign('onus', $onus);
+    $ui->assign('olts', $olts);
+    $ui->assign('q', $q);
+    $ui->assign('olt_filter', $oltFilter);
+    $ui->assign('status_filter', $statusFilter);
+    epon_render('onu_search.tpl');
+}
+
+function eponmanager_onu(): void
+{
+    global $ui;
+    $admin = epon_boot_ui(Lang::T('ONU Detail'), 'onus');
+    $pdo = ORM::get_db();
+    $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
+
+    if ($id <= 0) {
+        r2(U . 'plugin/eponmanager_onus', 'e', Lang::T('Invalid ONU ID.'));
+        exit;
+    }
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $onuUrl = epon_url('plugin/eponmanager_onu', ['id' => $id]);
+        epon_require_post_csrf($onuUrl);
+        if (!epon_can_debug($admin)) {
+            r2($onuUrl, 'e', Lang::T('Your role is read-only.'));
+            exit;
+        }
+
+        $action = (string) ($_POST['action'] ?? '');
+        $actions = new EponOnuActions($pdo);
+        $uid = (int) ($admin['id'] ?? 0);
+        $uname = (string) ($admin['username'] ?? '');
+        $ip = epon_client_ip();
+
+        try {
+            if ($action === 'change_vlan') {
+                $res = $actions->changeVlan($id, (int) ($_POST['isp_id'] ?? 0), $uid, $uname, $ip);
+                $msg = $res['ok'] ? 'VLAN updated and verified.' : ('VLAN change failed: ' . ($res['error'] ?? 'Unknown error'));
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                exit;
+            }
+            if ($action === 'update_description') {
+                $res = $actions->updateDescription($id, (string) ($_POST['description'] ?? ''), $uid, $uname, $ip);
+                $msg = $res['ok'] ? 'Description updated.' : ('Update failed: ' . ($res['error'] ?? 'Unknown error'));
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                exit;
+            }
+            if ($action === 'reboot_onu') {
+                $res = $actions->rebootOnu($id, $uid, $uname, $ip);
+                $msg = $res['ok'] ? 'ONU reboot command sent.' : ('Reboot failed: ' . ($res['error'] ?? 'Unknown error'));
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                exit;
+            }
+            if ($action === 'clear_mac') {
+                $res = $actions->clearOnuMac($id, $uid, $uname, $ip);
+                $msg = $res['ok'] ? 'Learned MAC addresses cleared.' : ('Clear MAC failed: ' . ($res['error'] ?? 'Unknown error'));
+                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                exit;
+            }
+        } catch (Throwable $e) {
+            r2($onuUrl, 'e', $e->getMessage());
+            exit;
+        }
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT o.*, l.name AS olt_name, l.host, l.port, l.transport, l.username, l.password_enc, l.enable_enc, l.model AS olt_model
+         FROM tbl_epon_onus o
+         JOIN tbl_epon_olts l ON l.id = o.olt_id
+         WHERE o.id = ? LIMIT 1'
+    );
+    $stmt->execute([$id]);
+    $onu = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($onu)) {
+        r2(U . 'plugin/eponmanager_onus', 'e', Lang::T('ONU not found.'));
+        exit;
+    }
+
+    $liveError = null;
+    if (isset($_GET['refresh']) && $_GET['refresh'] === '1') {
+        try {
+            $live = epon_with_lock((int) $onu['olt_id'], static function () use ($onu): array {
+                $driver = epon_driver_for_olt($onu, true);
+                try {
+                    return $driver->fetchOnuLive((int) $onu['pon'], (int) $onu['onu_id']);
+                } finally {
+                    $driver->close();
+                }
+            });
+            $opm = $live['opm_diag'];
+            $vlan = $live['vlan'];
+            $conn = $live['connected_macs'];
+            $connStr = $conn !== [] ? implode(', ', $conn) : null;
+            $connNorm = $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null;
+
+            $pdo->prepare(
+                'UPDATE tbl_epon_onus SET
+                    rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
+                    temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
+                    vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
+                    connected_macs = ?, connected_macs_norm = ?
+                 WHERE id = ?'
+            )->execute([
+                $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
+                $vlan['mode'], $vlan['pvid'], $vlan['pri'], date('Y-m-d H:i:s'),
+                $connStr, $connNorm, $id,
+            ]);
+
+            $stmt->execute([$id]);
+            $onu = $stmt->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $liveError = $e->getMessage();
+        }
+    }
+
+    $rx = $onu['rx_dbm'] === null ? null : (float) $onu['rx_dbm'];
+    $onu['signal'] = epon_signal_meta($rx);
+    $onu['uptime_human'] = epon_format_uptime((int) $onu['uptime_sec']);
+
+    $ispStmt = $pdo->prepare('SELECT * FROM tbl_epon_isps WHERE enabled = 1 AND (olt_id IS NULL OR olt_id = ?) ORDER BY sort ASC, id ASC');
+    $ispStmt->execute([(int) $onu['olt_id']]);
+    $isps = $ispStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $auditStmt = $pdo->prepare('SELECT ts, username, action, result, error FROM tbl_epon_audit_log WHERE olt_id = ? AND pon = ? AND onu_id = ? ORDER BY id DESC LIMIT 10');
+    $auditStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
+    $history = $auditStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $ui->assign('onu', $onu);
+    $ui->assign('isps', $isps);
+    $ui->assign('history', $history);
+    $ui->assign('live_error', $liveError);
+    $ui->assign('connected_list', $onu['connected_macs'] ? array_map('trim', explode(',', (string) $onu['connected_macs'])) : []);
+    epon_render('onu_detail.tpl');
+}
+
+function eponmanager_isps(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('VLAN / ISP Profiles'), 'isps', true);
+    $pdo = ORM::get_db();
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        epon_require_post_csrf(epon_url('plugin/eponmanager_isps'));
+        $action = (string) ($_POST['action'] ?? '');
+
+        if ($action === 'delete') {
+            $pdo->prepare('DELETE FROM tbl_epon_isps WHERE id = ?')->execute([(int) ($_POST['id'] ?? 0)]);
+            r2(U . 'plugin/eponmanager_isps', 's', Lang::T('Profile deleted.'));
+            exit;
+        }
+
+        if ($action === 'save') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $oltId = (int) ($_POST['olt_id'] ?? 0);
+            $name = trim((string) ($_POST['name'] ?? ''));
+            $mode = ($_POST['mode'] ?? '') === 'transparent' ? 'transparent' : 'tag';
+            $vlanId = $mode === 'tag' ? (int) ($_POST['vlan_id'] ?? 0) : null;
+            $pri = max(0, min(7, (int) ($_POST['pri'] ?? 1)));
+            $enabled = isset($_POST['enabled']) ? 1 : 0;
+            $sort = (int) ($_POST['sort'] ?? 0);
+
+            if ($name === '' || ($mode === 'tag' && ($vlanId < 1 || $vlanId > 4094))) {
+                r2(U . 'plugin/eponmanager_isps', 'e', Lang::T('Valid name and VLAN ID (1-4094 for Tag mode) are required.'));
+                exit;
+            }
+
+            if ($id > 0) {
+                $pdo->prepare('UPDATE tbl_epon_isps SET olt_id=?, name=?, mode=?, vlan_id=?, pri=?, enabled=?, sort=? WHERE id=?')
+                    ->execute([$oltId > 0 ? $oltId : null, $name, $mode, $vlanId, $pri, $enabled, $sort, $id]);
+                r2(U . 'plugin/eponmanager_isps', 's', Lang::T('Profile updated.'));
+                exit;
+            }
+            $pdo->prepare('INSERT INTO tbl_epon_isps (olt_id, name, mode, vlan_id, pri, enabled, sort) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$oltId > 0 ? $oltId : null, $name, $mode, $vlanId, $pri, $enabled, $sort]);
+            r2(U . 'plugin/eponmanager_isps', 's', Lang::T('Profile added.'));
+            exit;
+        }
+    }
+
+    $isps = $pdo->query(
+        'SELECT i.*, l.name AS olt_name FROM tbl_epon_isps i LEFT JOIN tbl_epon_olts l ON l.id = i.olt_id ORDER BY i.sort ASC, i.id ASC'
+    )->fetchAll(PDO::FETCH_ASSOC);
+    $olts = $pdo->query('SELECT id, name FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+
+    $ui->assign('isps', $isps);
+    $ui->assign('olts', $olts);
+    epon_render('isps.tpl');
+}
+
+function eponmanager_alerts(): void
+{
+    global $ui;
+    $admin = epon_boot_ui(Lang::T('Alerts'), 'alerts');
+    $pdo = ORM::get_db();
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        epon_require_post_csrf(epon_url('plugin/eponmanager_alerts'));
+        if (!epon_can_debug($admin)) {
+            r2(epon_url('plugin/eponmanager_alerts'), 'e', Lang::T('Your role is read-only.'));
+            exit;
+        }
+        $id = (int) ($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $pdo->prepare('UPDATE tbl_epon_events SET acked_by = ?, acked_at = ? WHERE id = ?')
+                ->execute([(int) ($admin['id'] ?? 0), date('Y-m-d H:i:s'), $id]);
+            r2(U . 'plugin/eponmanager_alerts', 's', Lang::T('Alert acknowledged.'));
+            exit;
+        }
+    }
+
+    $showAll = isset($_GET['all']) && $_GET['all'] === '1';
+    $where = $showAll ? '1=1' : 'e.resolved_at IS NULL';
+    $events = $pdo->query(
+        "SELECT e.*, l.name AS olt_name
+         FROM tbl_epon_events e
+         LEFT JOIN tbl_epon_olts l ON l.id = e.olt_id
+         WHERE {$where}
+         ORDER BY e.ts DESC LIMIT 200"
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $ui->assign('events', $events);
+    $ui->assign('show_all', $showAll);
+    epon_render('alerts.tpl');
+}
+
+function eponmanager_logs(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('Sync & Audit Logs'), 'logs', true);
+    $pdo = ORM::get_db();
+    $view = ($_GET['view'] ?? 'audit') === 'sync' ? 'sync' : 'audit';
+
+    if ($view === 'sync') {
+        $rows = $pdo->query(
+            'SELECT r.*, l.name AS olt_name
+             FROM tbl_epon_sync_runs r
+             LEFT JOIN tbl_epon_olts l ON l.id = r.olt_id
+             ORDER BY r.id DESC LIMIT 100'
+        )->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        $rows = $pdo->query(
+            'SELECT a.*, l.name AS olt_name
+             FROM tbl_epon_audit_log a
+             LEFT JOIN tbl_epon_olts l ON l.id = a.olt_id
+             ORDER BY a.id DESC LIMIT 100'
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    $ui->assign('view', $view);
+    $ui->assign('rows', $rows);
+    epon_render('logs.tpl');
+}
+
+function eponmanager_sync(): void
+{
+    epon_boot_ui(Lang::T('Sync OLT'), 'dashboard', true);
+    $back = ($_POST['from'] ?? '') === 'settings' ? 'plugin/eponmanager_settings' : 'plugin/eponmanager';
+    epon_require_post_csrf(epon_url($back));
+
+    $oltId = (int) ($_POST['olt_id'] ?? 0);
+    $pdo = ORM::get_db();
+    $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+    $stmt->execute([$oltId]);
+    $olt = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($olt)) {
+        r2(U . $back, 'e', Lang::T('OLT not found.'));
+        exit;
+    }
+
+    $worker = new EponSyncWorker($pdo);
+    $res = $worker->syncOlt($oltId, epon_driver_for_olt($olt, true));
+    if (!empty($res['skipped'])) {
+        r2(U . $back, 'e', "Sync skipped for {$olt['name']}: {$res['error']}");
+        return;
+    }
+    $msg = $res['ok']
+        ? "Synced {$olt['name']}: {$res['rows']} ONUs."
+        : "Sync failed for {$olt['name']}: {$res['error']}";
+    r2(U . $back, $res['ok'] ? 's' : 'e', $msg);
+}
+
+function eponmanager_settings(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('EPON Settings'), 'settings', true);
+    $pdo = ORM::get_db();
+
+    $olts = $pdo->query(
+        'SELECT id, name, model, status, last_sync_at FROM tbl_epon_olts ORDER BY id ASC'
+    )->fetchAll(PDO::FETCH_ASSOC);
+
+    $latestSync = null;
+    foreach ($olts as &$olt) {
+        $olt['last_sync_ago'] = epon_time_ago($olt['last_sync_at'] ?? null);
+        if (!empty($olt['last_sync_at']) && ($latestSync === null || strcmp((string) $olt['last_sync_at'], $latestSync) > 0)) {
+            $latestSync = (string) $olt['last_sync_at'];
+        }
+    }
+    unset($olt);
+
+    $ui->assign('olts', $olts);
+    $ui->assign('latest_sync_at', $latestSync);
+    $ui->assign('latest_sync_ago', epon_time_ago($latestSync));
+    $ui->assign('update_info', epon_check_update(false));
+    $ui->assign('db_version', EPON_DB_VERSION);
+    $ui->assign('cron_script', __FILE__ . ' --cron');
+    epon_render('settings.tpl');
+}
+
+function eponmanager_update_check(): void
+{
+    epon_boot_ui(Lang::T('Update Check'), 'settings', true);
+    $info = epon_check_update(true);
+    if (!$info['ok']) {
+        r2(epon_url('plugin/eponmanager_settings'), 'e', "Could not check for updates: {$info['error']}");
+        return;
+    }
+    $msg = $info['available']
+        ? "Update available: v{$info['latest']} (current v{$info['current']})."
+        : "EPONManager is up to date (v{$info['current']}).";
+    r2(epon_url('plugin/eponmanager_settings'), 's', $msg);
+}
+
+// ============================================================================
+// Registration & CLI Cron Entry Point
+// ============================================================================
+
+if (function_exists('register_menu')) {
+    register_menu(
+        'EPON Manager',
+        true,
+        'eponmanager',
+        'AFTER_MESSAGE',
+        'ion ion-network',
+        '',
+        'info',
+        ['SuperAdmin', 'Admin', 'Support', 'Report']
+    );
+
+    $eponRoutes = [
+        'eponmanager_olts',
+        'eponmanager_onus',
+        'eponmanager_onu',
+        'eponmanager_isps',
+        'eponmanager_alerts',
+        'eponmanager_logs',
+        'eponmanager_sync',
+        'eponmanager_update_check',
+        'eponmanager_settings',
+    ];
+    foreach ($eponRoutes as $fn) {
+        register_menu('', true, $fn, '', '', '', '', ['SuperAdmin', 'Admin', 'Support', 'Report']);
+    }
+}
+
+if (PHP_SAPI !== 'cli' && class_exists('ORM')) {
+    epon_migrate_schema();
+}
+
+// Run scheduled sync directly: php /path/to/phpnuxbill/system/plugin/eponmanager.php --cron
+if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($argv[0] ?? '') === __FILE__) {
+    $root = dirname(__DIR__, 2);
+    if (!class_exists('ORM')) {
+        if (!file_exists($root . '/init.php')) {
+            fwrite(STDERR, "Could not locate PHPNuxBill init.php at {$root}/init.php\n");
+            exit(1);
+        }
+        require_once $root . '/init.php';
+    }
+
+    epon_migrate_schema();
+
+    $pdo = ORM::get_db();
+    $worker = new EponSyncWorker($pdo);
+    $olts = $pdo->query('SELECT * FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+
+    if ($olts === []) {
+        echo '[' . date('Y-m-d H:i:s') . "] No OLTs configured.\n";
+        exit(0);
+    }
+
+    $exitCode = 0;
+    foreach ($olts as $olt) {
+        $oltId = (int) $olt['id'];
+        $name = (string) $olt['name'];
+        $driver = epon_driver_for_olt($olt, true);
+        $res = $worker->syncOlt($oltId, $driver);
+        if (!empty($res['skipped'])) {
+            echo '[' . date('Y-m-d H:i:s') . "] [SKIP] OLT #{$oltId} ({$name}): {$res['error']}\n";
+            continue;
+        }
+        $status = $res['ok'] ? 'OK' : 'ERR';
+        $detail = $res['ok'] ? "{$res['rows']} ONUs" : (string) $res['error'];
+        echo '[' . date('Y-m-d H:i:s') . "] [{$status}] OLT #{$oltId} ({$name}): {$detail}\n";
+        if (!$res['ok']) {
+            $exitCode = 1;
+        }
+    }
+    exit($exitCode);
+}

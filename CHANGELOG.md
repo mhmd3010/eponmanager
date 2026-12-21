@@ -2,6 +2,17 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.2.0] - 2026-12-21
+
+### Changed
+- Flattened the plugin into a single `eponmanager.php` file at the repo root plus namespaced `ui/eponmanager/*.tpl` templates, targeting PHPNuxBill Legacy cleanly like other flat plugins.
+- Inlined the scoped `.epon-wrap` CSS inside `ui/eponmanager/_nav.tpl` so there is no separate `assets/` folder.
+- Merged scheduled sync into `eponmanager.php --cron` so there is no separate `includes/` folder.
+- Updated **Check for Updates** to read GitHub tags directly (no `plugin.json` required) and removed the unused update check call from `epon_boot_ui()`.
+
+### Removed
+- Removed `plugin/` subfolder, `plugin.json`, `includes/`, `controllers/`, and `assets/`.
+
 ## [1.1.2] - 2026-12-21
 
 ### Removed
