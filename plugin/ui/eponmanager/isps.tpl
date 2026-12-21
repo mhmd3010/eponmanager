@@ -4,7 +4,24 @@
 <div class="row">
     <div class="col-md-8">
         <div class="box box-primary">
-            <div class="box-header with-border"><h3 class="box-title">{Lang::T('VLAN / ISP Profiles')}</h3></div>
+            <div class="box-header with-border">
+                <h3 class="box-title">{Lang::T('VLAN / ISP Profiles')}</h3>
+                {if $olts}
+                    <div class="box-tools pull-right">
+                        <form method="post" action="{$_url}plugin/eponmanager_isps" style="display:flex; gap:6px; align-items:center;">
+                            <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                            <input type="hidden" name="action" value="sync_vlans">
+                            <label for="sync-vlan-olt" class="sr-only">{Lang::T('OLT')}</label>
+                            <select id="sync-vlan-olt" name="olt_id" class="form-control input-sm" required>
+                                {foreach $olts as $o}<option value="{$o.id}">{$o.name|escape}</option>{/foreach}
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-primary epon-btn-icon" style="white-space:nowrap">
+                                <i class="fa fa-refresh" aria-hidden="true"></i>{Lang::T('Sync VLANs')}
+                            </button>
+                        </form>
+                    </div>
+                {/if}
+            </div>
             <div class="box-body table-responsive no-padding">
                 <table class="table table-hover table-striped">
                     <thead>

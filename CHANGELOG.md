@@ -5,6 +5,7 @@ Simple notes on what changed in each version of **EPONManager**.
 ## [1.2.2] - 2026-12-21
 
 ### Added
+- Added **Sync VLANs** on the **VLANs** page (`show vlan` via read-only allowlist) to pull EPON VLANs straight from an OLT into `tbl_epon_isps` without overwriting existing profiles.
 - Added an **Edit** button on the **OLTs** page so you can update host, port, username, model, or passwords without deleting and re-adding (blank password fields keep the saved value).
 - Added **10 per page** pagination using PHPNuxBill's built-in `pagination.tpl` (`p` param) across **ONUs**, **Alerts**, **Logs**, **OLTs**, and **VLANs**, preserving active filters.
 - Added a **PON** filter dropdown on the **ONUs** page that updates based on the selected OLT.

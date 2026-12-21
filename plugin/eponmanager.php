@@ -1135,6 +1135,62 @@ final class EponVsolParser
         return [$this->nullableField($raw), null];
     }
 
+    /** @return list<array{vlan_id: int, name: string, mode: string}> */
+    public function parseVlanList(string $raw): array
+    {
+        $cleaned = $this->reader->cleanOutput($raw);
+        $blocks = preg_split('/(?=^\s*VLAN ID\s*:)/mi', $cleaned);
+        if ($blocks === false) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($blocks as $block) {
+            if (preg_match('/^\s*VLAN ID\s*:\s*(\d+)/mi', $block, $m) !== 1) {
+                continue;
+            }
+            $vlanId = (int) $m[1];
+            if ($vlanId <= 1) {
+                continue;
+            }
+
+            $name = preg_match('/^\s*Name\s*:\s*(.*)$/mi', $block, $nm) === 1 ? trim($nm[1]) : '';
+            $tagged = '';
+            $untagged = '';
+            $section = '';
+
+            foreach ($this->lines($block) as $line) {
+                if (preg_match('/^\s*Tagged Ports\s*:\s*(.*)$/i', $line, $tm) === 1) {
+                    $section = 'tagged';
+                    $tagged .= ' ' . $tm[1];
+                } elseif (preg_match('/^\s*Untagged Ports\s*:\s*(.*)$/i', $line, $um) === 1) {
+                    $section = 'untagged';
+                    $untagged .= ' ' . $um[1];
+                } elseif (str_contains($line, ':')) {
+                    $section = '';
+                } elseif ($section === 'tagged') {
+                    $tagged .= ' ' . $line;
+                } elseif ($section === 'untagged') {
+                    $untagged .= ' ' . $line;
+                }
+            }
+
+            $hasEponUntagged = stripos($untagged, 'epon0/') !== false;
+            $hasEponTagged = stripos($tagged, 'epon0/') !== false;
+            if (!$hasEponUntagged && !$hasEponTagged) {
+                continue;
+            }
+
+            $result[] = [
+                'vlan_id' => $vlanId,
+                'name' => $name !== '' ? $name : "VLAN {$vlanId}",
+                'mode' => $hasEponUntagged ? 'transparent' : 'tag',
+            ];
+        }
+
+        return $result;
+    }
+
     private function nullableField(string $value): ?string
     {
         $trimmed = trim($value);
@@ -1189,6 +1245,18 @@ final class EponVsolDriver
         $this->transport->exec('configure terminal');
         try {
             return $this->parser->parseVersion($this->transport->exec('show version'));
+        } finally {
+            $this->transport->exec('exit');
+        }
+    }
+
+    /** @return list<array{vlan_id: int, name: string, mode: string}> */
+    public function fetchVlans(): array
+    {
+        $this->transport->exec('terminal length 0');
+        $this->transport->exec('configure terminal');
+        try {
+            return $this->parser->parseVlanList($this->transport->exec('show vlan'));
         } finally {
             $this->transport->exec('exit');
         }
@@ -2244,6 +2312,47 @@ function eponmanager_olts(): void
         epon_require_post_csrf(epon_url('plugin/eponmanager_olts'));
         $action = (string) ($_POST['action'] ?? '');
 
+        if ($action === 'sync_vlans') {
+            $oltId = (int) ($_POST['olt_id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+            $stmt->execute([$oltId]);
+            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($olt)) {
+                r2(U . 'plugin/eponmanager_isps', 'e', Lang::T('Select a valid OLT first.'));
+                exit;
+            }
+            try {
+                $vlans = epon_with_lock($oltId, static function () use ($olt): array {
+                    $driver = epon_driver_for_olt($olt, true);
+                    try {
+                        return $driver->fetchVlans();
+                    } finally {
+                        $driver->close();
+                    }
+                });
+            } catch (Throwable $e) {
+                r2(U . 'plugin/eponmanager_isps', 'e', epon_toast_text('VLAN sync failed: ' . $e->getMessage()));
+                exit;
+            }
+
+            $added = 0;
+            $skipped = 0;
+            $checkStmt = $pdo->prepare('SELECT id FROM tbl_epon_isps WHERE olt_id = ? AND vlan_id = ? LIMIT 1');
+            $insStmt = $pdo->prepare('INSERT INTO tbl_epon_isps (olt_id, name, mode, vlan_id, pri, enabled, sort) VALUES (?, ?, ?, ?, 1, 1, 0)');
+            foreach ($vlans as $v) {
+                $checkStmt->execute([$oltId, $v['vlan_id']]);
+                if ($checkStmt->fetchColumn() !== false) {
+                    $skipped++;
+                    continue;
+                }
+                $insStmt->execute([$oltId, $v['name'], $v['mode'], $v['vlan_id']]);
+                $added++;
+            }
+
+            r2(U . 'plugin/eponmanager_isps', 's', epon_toast_text("Synced VLANs from {$olt['name']}: {$added} added, {$skipped} existing."));
+            exit;
+        }
+
         if ($action === 'delete') {
             $id = (int) ($_POST['id'] ?? 0);
             if ($id > 0) {
@@ -2564,6 +2673,47 @@ function eponmanager_isps(): void
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         epon_require_post_csrf(epon_url('plugin/eponmanager_isps'));
         $action = (string) ($_POST['action'] ?? '');
+
+        if ($action === 'sync_vlans') {
+            $oltId = (int) ($_POST['olt_id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+            $stmt->execute([$oltId]);
+            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($olt)) {
+                r2(U . 'plugin/eponmanager_isps', 'e', Lang::T('Select a valid OLT first.'));
+                exit;
+            }
+            try {
+                $vlans = epon_with_lock($oltId, static function () use ($olt): array {
+                    $driver = epon_driver_for_olt($olt, true);
+                    try {
+                        return $driver->fetchVlans();
+                    } finally {
+                        $driver->close();
+                    }
+                });
+            } catch (Throwable $e) {
+                r2(U . 'plugin/eponmanager_isps', 'e', epon_toast_text('VLAN sync failed: ' . $e->getMessage()));
+                exit;
+            }
+
+            $added = 0;
+            $skipped = 0;
+            $checkStmt = $pdo->prepare('SELECT id FROM tbl_epon_isps WHERE olt_id = ? AND vlan_id = ? LIMIT 1');
+            $insStmt = $pdo->prepare('INSERT INTO tbl_epon_isps (olt_id, name, mode, vlan_id, pri, enabled, sort) VALUES (?, ?, ?, ?, 1, 1, 0)');
+            foreach ($vlans as $v) {
+                $checkStmt->execute([$oltId, $v['vlan_id']]);
+                if ($checkStmt->fetchColumn() !== false) {
+                    $skipped++;
+                    continue;
+                }
+                $insStmt->execute([$oltId, $v['name'], $v['mode'], $v['vlan_id']]);
+                $added++;
+            }
+
+            r2(U . 'plugin/eponmanager_isps', 's', epon_toast_text("Synced VLANs from {$olt['name']}: {$added} added, {$skipped} existing."));
+            exit;
+        }
 
         if ($action === 'delete') {
             $pdo->prepare('DELETE FROM tbl_epon_isps WHERE id = ?')->execute([(int) ($_POST['id'] ?? 0)]);
