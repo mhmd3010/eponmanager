@@ -1,9 +1,15 @@
 <?php
 
 /**
- * EPONManager core module: schema, RBAC, crypto, locking, UTF-8, signal colors,
- * audit logging, versioning/update check, and shared helpers.
- */
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
 
 if (!defined('EPON_MANAGER_VERSION')) {
     return;

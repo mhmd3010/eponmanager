@@ -1,19 +1,23 @@
 # Changelog
 
-All notable changes to **EPONManager** are documented in this file.
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+Simple notes on what changed in each version of **EPONManager**.
 
 ## [1.0.0] - 2026-12-21
 
 ### Added
-- Dual-compatible plugin architecture for both **PHPNuxBill Ultimate** (folder plugin with `plugin.json`) and **Legacy PHPNuxBill** (idempotency guard, `register_route()` fallback to `register_menu()`, dynamic `EPON_PLUGIN_DIR`).
-- Zero-dependency **Telnet transport** (`fsockopen()`) with Telnet IAC negotiation, prompt detection, and async OLT log line stripping.
-- Strict **`EponReadOnlyTransport`** command allowlist separating read/sync paths from write actions.
-- **VSOL EPON driver** supporting both `V1601E` and `V1600D` / `EPON-OLT` firmware families (`EponVsolDriver` + `EponVsolParser`).
-- **`EponSyncWorker`** with per-OLT file locking (`epon_with_lock`), >50% ONU drop safety abort, soft-missing (`missing_since`), metrics throttling, and offline optical/distance preservation.
-- **`EponAlertsEngine`** detecting `onu_offline`, `onu_online`, `rx_red`, `rx_recovered`, `pon_outage` (3-minute cluster grouping), and `olt_unreachable`.
-- **`EponOnuActions`** providing atomic **Change VLAN** (live pre-read, post-write verify, auto-rollback on mismatch, `write` persistence), **Edit Description**, **Reboot ONU**, and **Clear MAC** — all audited in `tbl_epon_audit_log`.
-- **RBAC**: `SuperAdmin`/`Admin` (full access), `Support` (dashboard, search, live ONU detail, alerts, VLAN/description/reboot/clear-MAC debugging), `Report` (read-only).
-- Pure native PHPNuxBill AdminLTE / Bootstrap 3 Smarty UI templates with minimal theme-safe scoped CSS (`assets/epon.css`).
-- Built-in versioning (`EPON_MANAGER_VERSION`, `EPON_DB_VERSION`, `plugin.json`) and cached remote update check (`epon_check_update()`).
-- CLI cron sync worker (`cron_epon.php`), `install.php`, and `uninstall.php`.
+- First working release for both PHPNuxBill Ultimate and Legacy (same codebase).
+- Connects to VSOL EPON OLTs (`V1601E` and `V1600D` / `EPON-OLT`) over Telnet using native PHP `fsockopen()` — no extra packages needed.
+- Syncs OLTs safely in read-only mode with file locking, stops if the ONU count suddenly drops over 50%, and keeps missing ONUs instead of deleting them.
+- Dashboard with online/offline counts, OLT list, manual Sync Now button, and open alert count.
+- Fast ONU search by MAC, connected device MAC, or description.
+- ONU detail page with live refresh, optical readings (Rx/Tx, temp, voltage, bias), connected MACs, and recent action history.
+- Support actions right from the ONU page: change VLAN (checks after saving and rolls back automatically if it doesn't match), edit description, clear MAC, and reboot ONU. Everything gets logged.
+- Alerts for offline ONUs, weak Rx signal, PON outages grouped within 3 minutes, and unreachable OLTs.
+- Encrypted OLT passwords and role checks (`SuperAdmin`/`Admin` full access, `Support` can debug customers, `Report` is view-only).
+- Clean AdminLTE / Bootstrap 3 screens so it blends with PHPNuxBill themes and stays safe on core updates.
+- Built-in version tracking and update check for admins, plus `cron_epon.php` for scheduled syncs.
+
+### Changed
+- Matched `README.md` layout and badges to `oltman`.
+- Added PHPNuxBill and Mahmud author headers to all PHP files.
+- Updated `AGENTS.md` with dev-only commit, tagging, and simple changelog rules.

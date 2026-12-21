@@ -1,13 +1,15 @@
 <?php
 
 /**
- * EPONManager transport module:
- * - EponTransport interface
- * - EponReadOnlyTransport (strict allow-listed command guard)
- * - EponSessionReader (prompt detection & async log stripping)
- * - EponTelnetTransport (native fsockopen(), zero external dependencies)
- * - EponFakeTransport (fixture/test double)
- */
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
 
 if (!defined('EPON_MANAGER_VERSION')) {
     return;

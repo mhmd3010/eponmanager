@@ -1,11 +1,15 @@
 <?php
 
 /**
- * EPONManager engine module:
- * - EponAlertsEngine (onu_offline, onu_online, rx_red, rx_recovered, pon_outage, olt_unreachable)
- * - EponSyncWorker (locked read-only sync, >50% drop abort, soft-missing, throttled metrics)
- * - EponOnuActions (Change VLAN w/ verify+auto-rollback, Edit Description, Reboot ONU, Clear MAC)
- */
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
 
 if (!defined('EPON_MANAGER_VERSION')) {
     return;

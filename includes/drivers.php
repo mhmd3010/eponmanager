@@ -1,11 +1,15 @@
 <?php
 
 /**
- * EPONManager driver module:
- * - EponVsolParser (status, basic-info, opm-diag, auth-info, mac-table, eth vlan, rtt, sys info)
- * - EponVsolDriver (supports both VSOL V1601E and V1600D / EPON-OLT firmware families)
- * - epon_driver_for_olt() factory
- */
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
 
 if (!defined('EPON_MANAGER_VERSION')) {
     return;

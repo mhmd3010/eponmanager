@@ -37,7 +37,24 @@
 - Ensure mobile inputs stay `>= 16px` (`@media (max-width: 767px)`), hover effects sit inside `@media (hover: hover)`, and every input has an explicit `<label for>`.
 
 ## Versioning & Git Workflow
-- Branches: `master` (stable releases) and `dev` (active development).
+- **Only commit on `dev`.** Never commit directly to `master` (merge `dev` → `master` on release only).
+- Maintain proper SemVer tagging (`vMAJOR.MINOR.PATCH`) and versioning on every release.
 - Keep `EPON_MANAGER_VERSION` (`eponmanager.php`) and `"version"` (`plugin.json`) identical on every release.
 - Increment `EPON_DB_VERSION` and keep `epon_migrate_schema()` idempotent whenever adding/altering tables or columns.
-- Update `CHANGELOG.md` on every release.
+- **Commit messages:** short and human-like (e.g. `fix vlan check on offline onu`, `update docs and headers`).
+- **`CHANGELOG.md`:** describe every change clearly in simple, human-like words.
+
+## File Header Comment
+Every PHP file must start with:
+```php
+/**
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
+```

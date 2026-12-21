@@ -1,10 +1,18 @@
 <?php
 
 /**
- * EPONManager CLI sync worker.
- * Example cron (every 5 min):
- *   0,5,10,15,20,25,30,35,40,45,50,55 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/cron_epon.php >> /var/log/epon_sync.log 2>&1
- */
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  EPONManager Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ *
+ *  CLI sync worker. Example cron (every 5 min):
+ *  0,5,10,15,20,25,30,35,40,45,50,55 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/cron_epon.php >> /var/log/epon_sync.log 2>&1
+ **/
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);

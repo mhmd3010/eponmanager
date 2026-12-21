@@ -1,68 +1,114 @@
-# EPONManager — PHPNuxBill OLT & ONU Plugin
+<div align="center">
+  <a href="https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md">
+    <img src="https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/StandWithPalestine.svg" alt="StandWithPalestine">
+  </a>
+</div>
 
-Manage **VSOL EPON OLTs** (`V1601E` and `V1600D` / `EPON-OLT`) directly inside **PHPNuxBill Ultimate** and **Legacy PHPNuxBill** using one shared codebase.
+<h1 align="center">EPONManager (<code>eponmanager</code>)</h1>
+
+<p align="center">
+  <strong>VSOL EPON OLT &amp; ONU Management Plugin for PHPNuxBill (Ultimate &amp; Legacy)</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP Version">
+  <img src="https://img.shields.io/badge/PHPNuxBill-Ultimate%20%7C%20Legacy-3B82F6?style=flat-square" alt="PHPNuxBill">
+  <img src="https://img.shields.io/badge/Database-MariaDB%20%7C%20MySQL-4479A1?style=flat-square&logo=mariadb&logoColor=white" alt="Database">
+  <img src="https://img.shields.io/badge/OLT-VSOL%20EPON-3b82f6?style=flat-square" alt="VSOL EPON">
+  <img src="https://img.shields.io/badge/License-MIT-FF6655?style=flat-square" alt="License">
+</p>
+
+---
 
 ## Features
 
-- **Dashboard:** Network KPIs (`Total`, `Online`, `Offline`, `Open Alerts`), OLT health cards, live OLT detail refresh, manual **Sync Now**, and version/update status.
-- **MAC Search:** Instant normalized substring search across ONU MACs and connected router MACs (`aabb`, `aabbcc`, `aa:bb:cc`).
-- **ONU Detail & Support Debug Tools:** Live optical metrics (Rx/Tx dBm, voltage, temp, bias, distance, RTT), connected MACs, **Change VLAN** (with live verify + auto-rollback), **Edit Description**, **Reboot ONU**, and **Clear MAC**.
-- **OLT & VLAN/ISP Management:** Encrypted OLT credentials (`ext-sodium` with AES-256-CBC fallback), connection test, and per-OLT VLAN/ISP profiles (`tag` / `transparent`).
-- **Alerts:** Grouped `pon_outage` (3-minute window), `onu_offline` / `onu_online`, `rx_red` / `rx_recovered`, and `olt_unreachable` with acknowledge controls.
-- **Audit & Sync Logs:** Paginated history of every sync run and every write command (before/after JSON, commands sent, raw output, result).
-- **Theme- & Update-Safe UI:** Pure native AdminLTE / Bootstrap 3 classes with a tiny scoped stylesheet (`assets/epon.css`).
-- **Zero Vendor Bloat:** Uses native PHP `fsockopen()` for Telnet (`EponTelnetTransport`) — no `composer.json` changes or external packages required.
+- **Home Dashboard:** Network KPI strip (`Total ONUs`, `Online`, `Offline`, `Open Alerts`), OLT health list, last sync time, manual **Sync Now**, and update check badge.
+- **MAC Search & ONU Detail:** Fast normalized search by ONU MAC, connected router MAC, or description (`aabb`, `aabbcc`, `aa:bb:cc`), live refresh for optical readings (`Rx`/`Tx` dBm, temp, voltage, bias, distance), and connected MAC list.
+- **Support Debug Tools:** **Change VLAN / ISP** (with live verify, auto-rollback on mismatch, and `write` save), **Edit Description** (strict ASCII validation), **Clear MAC**, and **Reboot ONU** — all logged to the audit table.
+- **OLT & VLAN/ISP Profiles:** Add/delete OLTs with encrypted Telnet credentials (`ext-sodium` with AES-256-CBC fallback), live connection **Test**, and per-OLT VLAN profiles (`tag` / `transparent`).
+- **Alerts Engine:** Automatic `onu_offline` / `onu_online`, `rx_red` / `rx_recovered`, 3-minute grouped `pon_outage`, and `olt_unreachable` alerts with acknowledge support.
+- **Theme- & Update-Safe UI:** Built with pure native PHPNuxBill AdminLTE / Bootstrap 3 classes plus a tiny scoped stylesheet (`assets/epon.css`) so it stays safe across themes and future core updates.
+- **Safety & Reliability:**
+  - Strict read-only command allowlist (`EponReadOnlyTransport`) for sync and live reads.
+  - Per-OLT exclusive file locks (`epon_with_lock`) to stop overlapping CLI sessions.
+  - >50% ONU count drop safety abort and soft-missing (`missing_since`) handling.
+  - Full audit log (`tbl_epon_audit_log`) for every write command.
+
+---
+
+## Tech Stack
+
+- **Backend:** Pure PHP 8.2+ (zero Composer dependencies, native `fsockopen()` Telnet)
+- **Database:** Existing PHPNuxBill MariaDB / MySQL (`tbl_epon_*` tables via `ORM::get_db()`)
+- **Frontend:** Native PHPNuxBill AdminLTE / Bootstrap 3 Smarty `.tpl` templates
+- **Compatibility:** Dual-compatible with **PHPNuxBill Ultimate** and **Legacy PHPNuxBill** (2025.4+)
+
+---
 
 ## Requirements
 
 - PHP 8.2+ with `pdo`, `pdo_mysql` (`ext-sodium` recommended)
-- MariaDB / MySQL (uses existing PHPNuxBill database with `tbl_epon_*` tables)
-- PHPNuxBill Ultimate or Legacy (2025.4+)
+- MariaDB / MySQL (reuses PHPNuxBill database)
+- PHPNuxBill Ultimate or Legacy
 
-## Installation
+---
+
+## Quick Start
 
 ### PHPNuxBill Ultimate
-Copy the `eponmanager/` directory into `system/plugin/`:
+Copy the `eponmanager/` folder into `system/plugin/`:
 
 ```bash
 cp -r eponmanager /path/to/ultimate/system/plugin/
 ```
 
-Tables (`tbl_epon_*`) are created automatically on first load or via `install.php`.
+Tables are created automatically on first load (or via `install.php`).
 
 ### Legacy PHPNuxBill
-Legacy PHPNuxBill only auto-includes `system/plugin/*.php`. Copy the `eponmanager/` folder into `system/plugin/eponmanager/` and add a 2-line loader at `system/plugin/eponmanager.php`:
+Copy `eponmanager/` into `system/plugin/eponmanager/` and add a 2-line loader at `system/plugin/eponmanager.php`:
 
 ```php
 <?php
 require_once __DIR__ . '/eponmanager/eponmanager.php';
 ```
 
-### Cron Sync (Recommended: every 5 minutes)
+### Enable Scheduled Sync (Every 5 Minutes)
 
 ```cron
 */5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager/cron_epon.php >> /var/log/epon_sync.log 2>&1
 ```
 
+---
+
 ## Roles & Permissions
 
-| Role | Allowed Actions |
-|---|---|
-| `SuperAdmin`, `Admin` | Full access: OLT CRUD, ISP/VLAN profiles, Sync/Audit Logs, Update Check, plus all Support actions |
-| `Support` | Dashboard, MAC Search, ONU Detail (live refresh), Alerts, Change VLAN, Edit Description, Reboot ONU, Clear MAC |
+| Role | Access |
+| :--- | :--- |
+| `SuperAdmin`, `Admin` | Full access: OLT CRUD, VLAN profiles, Sync & Audit Logs, Update Check, plus all Support actions |
+| `Support` | Dashboard, MAC Search, live ONU Detail, Alerts, Change VLAN, Edit Description, Clear MAC, Reboot ONU |
 | `Report` | Read-only: Dashboard, MAC Search, ONU Detail, Alerts |
+
+---
 
 ## Versioning & Updates
 
-- Plugin version lives in `EPON_MANAGER_VERSION` (`eponmanager.php`) and `plugin.json` (`version`).
-- Database schema version lives in `EPON_DB_VERSION` and is tracked in `tbl_appconfig` (`epon_db_version`).
-- Admins see update availability automatically (cached 6 hours) via `plugin.json`'s `update_url` and PHPNuxBill Ultimate Marketplace.
+- Plugin version: `EPON_MANAGER_VERSION` (`eponmanager.php`) and `"version"` (`plugin.json`).
+- Database schema version: `EPON_DB_VERSION`, tracked in `tbl_appconfig` (`epon_db_version`).
+- Admins get automatic update checks (cached 6 hours) through `plugin.json`'s `update_url`.
 
-## Safety
+---
 
-- Read/sync operations always pass through `EponReadOnlyTransport` (allow-listed commands only).
-- Write operations validate strict integer bounds / ASCII description regex, hold a per-OLT file lock (`epon_with_lock`), verify VLAN changes with automatic rollback on mismatch, and write an immutable row to `tbl_epon_audit_log`.
+## Development & Testing
 
-## License
+- Never connect to a real OLT during development or tests — use `EponFakeTransport` and fixtures.
+- Commit only on `dev`; merge to `master` and tag `vX.Y.Z` on releases.
+- Syntax check: `find . -name '*.php' -exec php -l {} \;`
 
-MIT — see [LICENSE](LICENSE).
+---
+
+## Support
+
+Need help or want to support development?
+
+[![Telegram](https://img.shields.io/badge/Telegram-Mahmud-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
+[![GitHub](https://img.shields.io/badge/GitHub-mhmd3010-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mhmd3010)
