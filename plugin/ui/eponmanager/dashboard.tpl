@@ -49,9 +49,7 @@
         <h3 class="box-title">{Lang::T('OLT Devices')}</h3>
         {if $epon_is_admin}
             <div class="box-tools pull-right">
-                <a href="{$_url}plugin/eponmanager_olts" class="btn btn-sm btn-primary">
-                    <i class="fa fa-plus" aria-hidden="true"></i> {Lang::T('Manage OLTs')}
-                </a>
+                <a href="{$_url}plugin/eponmanager_olts" class="btn btn-sm btn-primary">{Lang::T('OLTs')}</a>
             </div>
         {/if}
     </div>
@@ -60,7 +58,7 @@
             <thead>
                 <tr>
                     <th>{Lang::T('Name')}</th>
-                    <th>{Lang::T('Model / FW')}</th>
+                    <th>{Lang::T('Model')}</th>
                     <th>{Lang::T('Status')}</th>
                     <th class="text-right">{Lang::T('ONUs')}</th>
                     <th>{Lang::T('Last Sync')}</th>
@@ -70,8 +68,8 @@
             <tbody>
                 {foreach $olts as $olt}
                     <tr>
-                        <td><strong>{$olt.name|escape}</strong><br><small class="text-muted epon-mono">{$olt.host|escape}:{$olt.port}</small></td>
-                        <td>{$olt.model|default:'—'|escape}<br><small class="text-muted">{$olt.sw_version|default:''|escape}</small></td>
+                        <td><strong>{$olt.name|escape}</strong></td>
+                        <td>{$olt.model|default:'—'|escape}</td>
                         <td>
                             {if $olt.status eq 'ok'}
                                 <span class="label label-success"><i class="fa fa-check" aria-hidden="true"></i> OK</span>

@@ -15,8 +15,9 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.2.1');
+define('EPON_MANAGER_VERSION', '1.2.2');
 define('EPON_DB_VERSION', 1);
+define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
 define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
 define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/plugin/eponmanager.php');
@@ -547,6 +548,13 @@ function epon_verify_csrf(string $token): bool
     return $token !== '' && isset($_SESSION['epon_csrf']) && hash_equals((string) $_SESSION['epon_csrf'], $token);
 }
 
+function epon_toast_text(string $msg): string
+{
+    $clean = preg_replace('/[\r\n\t]+/', ' ', $msg) ?? $msg;
+    $clean = preg_replace('/\s+/', ' ', trim($clean)) ?? trim($clean);
+    return str_replace(["'", '\\'], ["\u{2019}", '/'], $clean);
+}
+
 function epon_url(string $route, array $params = []): string
 {
     $base = U . $route;
@@ -805,6 +813,11 @@ final class EponTelnetTransport implements EponTransport
         return self::stripIac($chunk);
     }
 
+    private function formatSaw(string $buffer): string
+    {
+        return substr(epon_toast_text($buffer), -120);
+    }
+
     /** @param resource $sock */
     private function waitFor($sock, string $regex): string
     {
@@ -813,14 +826,14 @@ final class EponTelnetTransport implements EponTransport
         while (microtime(true) < $deadline) {
             $chunk = $this->readChunk($sock);
             if ($chunk === null) {
-                throw new RuntimeException('Telnet connection closed unexpectedly (saw: ' . substr(trim($buffer), -120) . ').');
+                throw new RuntimeException('Telnet connection closed unexpectedly (saw: ' . $this->formatSaw($buffer) . ').');
             }
             $buffer .= $chunk;
             if (preg_match($regex, $buffer) === 1) {
                 return $buffer;
             }
         }
-        throw new RuntimeException("Timed out waiting for Telnet prompt ({$regex}; saw: " . substr(trim($buffer), -120) . ').');
+        throw new RuntimeException("Timed out waiting for Telnet prompt ({$regex}; saw: " . $this->formatSaw($buffer) . ').');
     }
 }
 
@@ -841,13 +854,13 @@ final class EponVsolParser
     {
         $data = ['model' => '', 'sw_version' => '', 'hw_version' => '', 'serial' => ''];
         foreach ($this->lines($this->reader->cleanOutput($raw)) as $line) {
-            if (preg_match('/^\s*OLT Serial Number:\s*(.+)$/i', $line, $m) === 1) {
+            if (preg_match('/^\s*(?:OLT\s+)?Serial(?:\s+Number)?\s*:\s*(.+)$/i', $line, $m) === 1) {
                 $data['serial'] = trim($m[1]);
-            } elseif (preg_match('/^\s*OLT Device Model:\s*(.+)$/i', $line, $m) === 1) {
+            } elseif (preg_match('/^\s*(?:OLT\s+)?(?:Device|Product|Equipment|Hardware)?\s*Model(?:\s+Name)?\s*:\s*(.+)$/i', $line, $m) === 1) {
                 $data['model'] = trim($m[1]);
-            } elseif (preg_match('/^\s*Hardware Version:\s*(.+)$/i', $line, $m) === 1) {
+            } elseif (preg_match('/^\s*Hardware\s+Version\s*:\s*(.+)$/i', $line, $m) === 1) {
                 $data['hw_version'] = trim($m[1]);
-            } elseif (preg_match('/^\s*Software Version:\s*(.+)$/i', $line, $m) === 1) {
+            } elseif (preg_match('/^\s*(?:Software|Firmware)\s+Version\s*:\s*(.+)$/i', $line, $m) === 1) {
                 $data['sw_version'] = trim($m[1]);
             }
         }
@@ -1172,7 +1185,13 @@ final class EponVsolDriver
     /** @return array{model: string, sw_version: string, hw_version: string, serial: string} */
     public function identify(): array
     {
-        return $this->parser->parseVersion($this->transport->exec('show version'));
+        $this->transport->exec('terminal length 0');
+        $this->transport->exec('configure terminal');
+        try {
+            return $this->parser->parseVersion($this->transport->exec('show version'));
+        } finally {
+            $this->transport->exec('exit');
+        }
     }
 
     /** @return list<array<string, mixed>> */
@@ -2051,6 +2070,80 @@ final class EponOnuActions
 // Admin Routes & Views
 // ============================================================================
 
+function epon_paginate(int $totalRows, array $baseParams = []): array
+{
+    $perPage = EPON_PER_PAGE;
+    $totalPages = max(1, (int) ceil($totalRows / $perPage));
+    $page = max(1, (int) ($_GET['p'] ?? 1));
+    if ($page > $totalPages) {
+        $page = $totalPages;
+    }
+    $offset = ($page - 1) * $perPage;
+    $filtered = array_filter($baseParams, static fn ($v): bool => $v !== null && $v !== '');
+    $query = $filtered !== [] ? '&' . http_build_query($filtered) : '';
+    return [
+        'page' => $page,
+        'per_page' => $perPage,
+        'total_rows' => $totalRows,
+        'total_pages' => $totalPages,
+        'offset' => $offset,
+        'query' => $query,
+    ];
+}
+
+function epon_assign_pagination(string $route, array $pg, int $returnedCount): void
+{
+    global $ui;
+    $totalPages = $pg['total_pages'];
+    $page = $pg['page'];
+    $adjacents = 2;
+    $pages = [];
+    if ($totalPages > 1) {
+        $lpm1 = $totalPages - 1;
+        if ($totalPages < 7 + ($adjacents * 2)) {
+            for ($i = 1; $i <= $totalPages; $i++) {
+                $pages[] = $i;
+            }
+        } elseif ($page < 1 + ($adjacents * 2)) {
+            for ($i = 1; $i < 4 + ($adjacents * 2); $i++) {
+                $pages[] = $i;
+            }
+            $pages[] = '...';
+            $pages[] = $lpm1;
+            $pages[] = $totalPages;
+        } elseif ($totalPages - ($adjacents * 2) > $page && $page > ($adjacents * 2)) {
+            $pages[] = 1;
+            $pages[] = 2;
+            $pages[] = '...';
+            for ($i = $page - $adjacents; $i <= $page + $adjacents; $i++) {
+                $pages[] = $i;
+            }
+            $pages[] = '...';
+            $pages[] = $lpm1;
+            $pages[] = $totalPages;
+        } else {
+            $pages[] = 1;
+            $pages[] = 2;
+            $pages[] = '...';
+            for ($i = $totalPages - (2 + ($adjacents * 2)); $i <= $totalPages; $i++) {
+                $pages[] = $i;
+            }
+        }
+    }
+
+    $ui->assign('total_rows', $pg['total_rows']);
+    $ui->assign('paginator', $totalPages > 1 ? [
+        'count' => $totalPages,
+        'limit' => $pg['per_page'],
+        'startpoint' => $pg['offset'],
+        'url' => epon_url($route) . $pg['query'] . '&p=',
+        'page' => $page,
+        'pages' => $pages,
+        'prev' => $page > 1 ? $page - 1 : '',
+        'next' => $page < $totalPages ? $page + 1 : '',
+    ] : null);
+}
+
 function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): array
 {
     global $ui;
@@ -2180,10 +2273,21 @@ function eponmanager_olts(): void
                 });
                 $pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version), status = "ok" WHERE id = ?')
                     ->execute([$info['model'], $info['sw_version'], $id]);
-                r2(U . 'plugin/eponmanager_olts', 's', "Connected: {$info['model']} ({$info['sw_version']})");
+                $modelLabel = trim((string) ($info['model'] ?? ''));
+                $verLabel = trim((string) ($info['sw_version'] ?? ''));
+                if ($modelLabel !== '' && $verLabel !== '') {
+                    $connMsg = "Connected: {$modelLabel} ({$verLabel})";
+                } elseif ($modelLabel !== '') {
+                    $connMsg = "Connected: {$modelLabel}";
+                } elseif ($verLabel !== '') {
+                    $connMsg = "Connected to {$olt['name']} ({$verLabel})";
+                } else {
+                    $connMsg = "Connected to {$olt['name']}.";
+                }
+                r2(U . 'plugin/eponmanager_olts', 's', epon_toast_text($connMsg));
                 exit;
             } catch (Throwable $e) {
-                r2(U . 'plugin/eponmanager_olts', 'e', 'Connection failed: ' . $e->getMessage());
+                r2(U . 'plugin/eponmanager_olts', 'e', epon_toast_text('Connection failed: ' . $e->getMessage()));
                 exit;
             }
         }
@@ -2230,9 +2334,14 @@ function eponmanager_olts(): void
         }
     }
 
-    $olts = $pdo->query('SELECT id, name, host, port, transport, username, model, sw_version, last_sync_at, status FROM tbl_epon_olts ORDER BY id ASC')
-        ->fetchAll(PDO::FETCH_ASSOC);
+    $totalOlts = (int) $pdo->query('SELECT COUNT(*) FROM tbl_epon_olts')->fetchColumn();
+    $pg = epon_paginate($totalOlts);
+    $olts = $pdo->query(
+        "SELECT id, name, host, port, transport, username, model, sw_version, last_sync_at, status
+         FROM tbl_epon_olts ORDER BY id ASC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
+    )->fetchAll(PDO::FETCH_ASSOC);
     $ui->assign('olts', $olts);
+    epon_assign_pagination('plugin/eponmanager_olts', $pg, count($olts));
     epon_render('olts.tpl');
 }
 
@@ -2244,6 +2353,7 @@ function eponmanager_onus(): void
 
     $q = trim((string) ($_GET['q'] ?? ''));
     $oltFilter = (int) ($_GET['olt_id'] ?? 0);
+    $ponFilter = (int) ($_GET['pon'] ?? 0);
     $statusFilter = (string) ($_GET['status'] ?? '');
     $macNorm = epon_normalize_mac($q);
 
@@ -2253,6 +2363,10 @@ function eponmanager_onus(): void
     if ($oltFilter > 0) {
         $where[] = 'o.olt_id = ?';
         $params[] = $oltFilter;
+    }
+    if ($ponFilter > 0) {
+        $where[] = 'o.pon = ?';
+        $params[] = $ponFilter;
     }
     if ($statusFilter === 'online' || $statusFilter === 'offline') {
         $where[] = 'o.status = ?';
@@ -2271,13 +2385,24 @@ function eponmanager_onus(): void
         }
     }
 
-    $sql = 'SELECT o.*, l.name AS olt_name, i.name AS isp_name
+    $whereSql = implode(' AND ', $where);
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM tbl_epon_onus o WHERE {$whereSql}");
+    $countStmt->execute($params);
+    $totalRows = (int) $countStmt->fetchColumn();
+    $pg = epon_paginate($totalRows, [
+        'q' => $q !== '' ? $q : null,
+        'olt_id' => $oltFilter > 0 ? $oltFilter : null,
+        'pon' => $ponFilter > 0 ? $ponFilter : null,
+        'status' => ($statusFilter === 'online' || $statusFilter === 'offline') ? $statusFilter : null,
+    ]);
+
+    $sql = "SELECT o.*, l.name AS olt_name, i.name AS isp_name
             FROM tbl_epon_onus o
             JOIN tbl_epon_olts l ON l.id = o.olt_id
             LEFT JOIN tbl_epon_isps i ON i.id = o.isp_id
-            WHERE ' . implode(' AND ', $where) . '
+            WHERE {$whereSql}
             ORDER BY o.olt_id ASC, o.pon ASC, o.onu_id ASC
-            LIMIT 200';
+            LIMIT {$pg['per_page']} OFFSET {$pg['offset']}";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $onus = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -2290,11 +2415,17 @@ function eponmanager_onus(): void
     unset($row);
 
     $olts = $pdo->query('SELECT id, name FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+    $ponOptions = $pdo->query(
+        'SELECT DISTINCT olt_id, pon FROM tbl_epon_onus WHERE missing_since IS NULL ORDER BY olt_id ASC, pon ASC'
+    )->fetchAll(PDO::FETCH_ASSOC);
     $ui->assign('onus', $onus);
     $ui->assign('olts', $olts);
+    $ui->assign('pon_options', $ponOptions);
     $ui->assign('q', $q);
     $ui->assign('olt_filter', $oltFilter);
+    $ui->assign('pon_filter', $ponFilter);
     $ui->assign('status_filter', $statusFilter);
+    epon_assign_pagination('plugin/eponmanager_onus', $pg, count($onus));
     epon_render('onu_search.tpl');
 }
 
@@ -2350,7 +2481,7 @@ function eponmanager_onu(): void
                 exit;
             }
         } catch (Throwable $e) {
-            r2($onuUrl, 'e', $e->getMessage());
+            r2($onuUrl, 'e', epon_toast_text($e->getMessage()));
             exit;
         }
     }
@@ -2469,13 +2600,18 @@ function eponmanager_isps(): void
         }
     }
 
+    $totalIsps = (int) $pdo->query('SELECT COUNT(*) FROM tbl_epon_isps')->fetchColumn();
+    $pg = epon_paginate($totalIsps);
     $isps = $pdo->query(
-        'SELECT i.*, l.name AS olt_name FROM tbl_epon_isps i LEFT JOIN tbl_epon_olts l ON l.id = i.olt_id ORDER BY i.sort ASC, i.id ASC'
+        "SELECT i.*, l.name AS olt_name FROM tbl_epon_isps i
+         LEFT JOIN tbl_epon_olts l ON l.id = i.olt_id
+         ORDER BY i.sort ASC, i.id ASC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
     )->fetchAll(PDO::FETCH_ASSOC);
     $olts = $pdo->query('SELECT id, name FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
 
     $ui->assign('isps', $isps);
     $ui->assign('olts', $olts);
+    epon_assign_pagination('plugin/eponmanager_isps', $pg, count($isps));
     epon_render('isps.tpl');
 }
 
@@ -2491,27 +2627,40 @@ function eponmanager_alerts(): void
             r2(epon_url('plugin/eponmanager_alerts'), 'e', Lang::T('Your role is read-only.'));
             exit;
         }
+        $action = (string) ($_POST['action'] ?? 'resolve');
+        $nowStr = date('Y-m-d H:i:s');
+        $adminId = (int) ($admin['id'] ?? 0);
+        if ($action === 'resolve_all') {
+            $stmt = $pdo->prepare('UPDATE tbl_epon_events SET resolved_at = ?, acked_by = COALESCE(acked_by, ?), acked_at = COALESCE(acked_at, ?) WHERE resolved_at IS NULL');
+            $stmt->execute([$nowStr, $adminId, $nowStr]);
+            $count = $stmt->rowCount();
+            r2(U . 'plugin/eponmanager_alerts', 's', "Resolved {$count} alerts.");
+            exit;
+        }
         $id = (int) ($_POST['id'] ?? 0);
         if ($id > 0) {
-            $pdo->prepare('UPDATE tbl_epon_events SET acked_by = ?, acked_at = ? WHERE id = ?')
-                ->execute([(int) ($admin['id'] ?? 0), date('Y-m-d H:i:s'), $id]);
-            r2(U . 'plugin/eponmanager_alerts', 's', Lang::T('Alert acknowledged.'));
+            $pdo->prepare('UPDATE tbl_epon_events SET resolved_at = ?, acked_by = COALESCE(acked_by, ?), acked_at = COALESCE(acked_at, ?) WHERE id = ?')
+                ->execute([$nowStr, $adminId, $nowStr, $id]);
+            r2(U . 'plugin/eponmanager_alerts', 's', Lang::T('Alert resolved.'));
             exit;
         }
     }
 
     $showAll = isset($_GET['all']) && $_GET['all'] === '1';
     $where = $showAll ? '1=1' : 'e.resolved_at IS NULL';
+    $totalEvents = (int) $pdo->query("SELECT COUNT(*) FROM tbl_epon_events e WHERE {$where}")->fetchColumn();
+    $pg = epon_paginate($totalEvents, ['all' => $showAll ? '1' : null]);
     $events = $pdo->query(
         "SELECT e.*, l.name AS olt_name
          FROM tbl_epon_events e
          LEFT JOIN tbl_epon_olts l ON l.id = e.olt_id
          WHERE {$where}
-         ORDER BY e.ts DESC LIMIT 200"
+         ORDER BY e.ts DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
     )->fetchAll(PDO::FETCH_ASSOC);
 
     $ui->assign('events', $events);
     $ui->assign('show_all', $showAll);
+    epon_assign_pagination('plugin/eponmanager_alerts', $pg, count($events));
     epon_render('alerts.tpl');
 }
 
@@ -2523,23 +2672,28 @@ function eponmanager_logs(): void
     $view = ($_GET['view'] ?? 'audit') === 'sync' ? 'sync' : 'audit';
 
     if ($view === 'sync') {
+        $totalLogs = (int) $pdo->query('SELECT COUNT(*) FROM tbl_epon_sync_runs')->fetchColumn();
+        $pg = epon_paginate($totalLogs, ['view' => 'sync']);
         $rows = $pdo->query(
-            'SELECT r.*, l.name AS olt_name
+            "SELECT r.*, l.name AS olt_name
              FROM tbl_epon_sync_runs r
              LEFT JOIN tbl_epon_olts l ON l.id = r.olt_id
-             ORDER BY r.id DESC LIMIT 100'
+             ORDER BY r.id DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
         )->fetchAll(PDO::FETCH_ASSOC);
     } else {
+        $totalLogs = (int) $pdo->query('SELECT COUNT(*) FROM tbl_epon_audit_log')->fetchColumn();
+        $pg = epon_paginate($totalLogs, ['view' => 'audit']);
         $rows = $pdo->query(
-            'SELECT a.*, l.name AS olt_name
+            "SELECT a.*, l.name AS olt_name
              FROM tbl_epon_audit_log a
              LEFT JOIN tbl_epon_olts l ON l.id = a.olt_id
-             ORDER BY a.id DESC LIMIT 100'
+             ORDER BY a.id DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
     $ui->assign('view', $view);
     $ui->assign('rows', $rows);
+    epon_assign_pagination('plugin/eponmanager_logs', $pg, count($rows));
     epon_render('logs.tpl');
 }
 
@@ -2562,13 +2716,13 @@ function eponmanager_sync(): void
     $worker = new EponSyncWorker($pdo);
     $res = $worker->syncOlt($oltId, epon_driver_for_olt($olt, true));
     if (!empty($res['skipped'])) {
-        r2(U . $back, 'e', "Sync skipped for {$olt['name']}: {$res['error']}");
+        r2(U . $back, 'e', epon_toast_text("Sync skipped for {$olt['name']}: {$res['error']}"));
         return;
     }
     $msg = $res['ok']
         ? "Synced {$olt['name']}: {$res['rows']} ONUs."
         : "Sync failed for {$olt['name']}: {$res['error']}";
-    r2(U . $back, $res['ok'] ? 's' : 'e', $msg);
+    r2(U . $back, $res['ok'] ? 's' : 'e', epon_toast_text($msg));
 }
 
 function eponmanager_settings(): void
@@ -2604,7 +2758,7 @@ function eponmanager_update_check(): void
     epon_boot_ui(Lang::T('Update Check'), 'settings', true);
     $info = epon_check_update(true);
     if (!$info['ok']) {
-        r2(epon_url('plugin/eponmanager_settings'), 'e', "Could not check for updates: {$info['error']}");
+        r2(epon_url('plugin/eponmanager_settings'), 'e', epon_toast_text("Could not check for updates: {$info['error']}"));
         return;
     }
     $msg = $info['available']

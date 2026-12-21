@@ -5,6 +5,15 @@
     <div class="box-header with-border">
         <h3 class="box-title">{if $show_all}{Lang::T('All Alerts')}{else}{Lang::T('Open Alerts')}{/if}</h3>
         <div class="box-tools pull-right">
+            {if $epon_can_debug && $events && !$show_all}
+                <form method="post" action="{$_url}plugin/eponmanager_alerts" style="display:inline">
+                    <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                    <input type="hidden" name="action" value="resolve_all">
+                    <button type="submit" class="btn btn-xs btn-success" onclick="return confirm('Resolve all open alerts?');">
+                        {Lang::T('Resolve All')}
+                    </button>
+                </form>
+            {/if}
             {if $show_all}
                 <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-xs btn-default">{Lang::T('Open Only')}</a>
             {else}
@@ -41,11 +50,12 @@
                             {else}<span class="label label-warning">Open</span>{/if}
                         </td>
                         <td class="text-right">
-                            {if $epon_can_debug && !$ev.acked_at && !$ev.resolved_at}
+                            {if $epon_can_debug && !$ev.resolved_at}
                                 <form method="post" action="{$_url}plugin/eponmanager_alerts" style="display:inline">
                                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                                    <input type="hidden" name="action" value="resolve">
                                     <input type="hidden" name="id" value="{$ev.id}">
-                                    <button type="submit" class="btn btn-xs btn-default">{Lang::T('Ack')}</button>
+                                    <button type="submit" class="btn btn-xs btn-default">{Lang::T('Resolve')}</button>
                                 </form>
                             {/if}
                         </td>
@@ -56,6 +66,7 @@
             </tbody>
         </table>
     </div>
+    {include file="pagination.tpl"}
 </div>
 
 </div>

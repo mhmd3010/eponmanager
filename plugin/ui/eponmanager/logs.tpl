@@ -51,6 +51,7 @@
             </table>
         {/if}
     </div>
+    {include file="pagination.tpl"}
 </div>
 
 </div>

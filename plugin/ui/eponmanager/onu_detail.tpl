@@ -59,10 +59,9 @@
                     <dt>{Lang::T('Rx Power')}</dt>
                     <dd class="epon-num">
                         {if $onu.rx_dbm !== null}
-                            <span class="label {$onu.signal.class}">
-                                <i class="fa {$onu.signal.icon}" aria-hidden="true"></i>
-                                {$onu.rx_dbm} dBm · {$onu.signal.label}
-                            </span>
+                            <strong class="{if $onu.signal.color eq 'green'}text-green{elseif $onu.signal.color eq 'yellow'}text-yellow{elseif $onu.signal.color eq 'red'}text-red{else}text-muted{/if}">
+                                {$onu.rx_dbm} dBm
+                            </strong>
                         {else}—{/if}
                     </dd>
                     <dt>{Lang::T('Tx Power')}</dt><dd class="epon-num">{if $onu.tx_dbm !== null}{$onu.tx_dbm} dBm{else}—{/if}</dd>
@@ -118,7 +117,7 @@
                     <input type="hidden" name="action" value="update_description">
                     <label for="epon-desc">{Lang::T('Edit ONU Description')}</label>
                     <div class="input-group">
-                        <input id="epon-desc" type="text" name="description" value="{$onu.description|default:''|escape}" class="form-control" maxlength="32" pattern="[A-Za-z0-9._@-]+" required>
+                        <input id="epon-desc" type="text" name="description" value="{$onu.description|default:''|escape}" class="form-control" maxlength="32" pattern="[A-Za-z0-9._@\-]+" required>
                         <span class="input-group-btn">
                             <button type="submit" class="btn btn-default">{Lang::T('Save')}</button>
                         </span>

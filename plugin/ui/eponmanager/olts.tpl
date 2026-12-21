@@ -21,13 +21,23 @@
                             <tr>
                                 <td><strong>{$o.name|escape}</strong><br><small class="text-muted">{$o.username|escape}</small></td>
                                 <td class="epon-mono">{$o.host|escape}:{$o.port}</td>
-                                <td>{$o.model|default:'—'|escape}<br><small class="text-muted">{$o.sw_version|default:''|escape}</small></td>
+                                <td>{$o.model|default:'—'|escape}</td>
                                 <td>
                                     {if $o.status eq 'ok'}<span class="label label-success">OK</span>
                                     {elseif $o.status eq 'error'}<span class="label label-danger">Error</span>
                                     {else}<span class="label label-default">Unknown</span>{/if}
                                 </td>
                                 <td class="text-right" style="white-space:nowrap">
+                                    <button type="button"
+                                        class="btn btn-xs btn-info epon-edit-olt"
+                                        data-id="{$o.id}"
+                                        data-name="{$o.name|escape}"
+                                        data-host="{$o.host|escape}"
+                                        data-port="{$o.port}"
+                                        data-username="{$o.username|escape}"
+                                        data-model="{$o.model|default:''|escape}">
+                                        {Lang::T('Edit')}
+                                    </button>
                                     <form method="post" action="{$_url}plugin/eponmanager_olts" style="display:inline">
                                         <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                                         <input type="hidden" name="action" value="test">
@@ -50,15 +60,17 @@
                     </tbody>
                 </table>
             </div>
+            {include file="pagination.tpl"}
         </div>
     </div>
 
     <div class="col-md-4">
-        <div class="box box-success">
-            <div class="box-header with-border"><h3 class="box-title">{Lang::T('Add OLT (Telnet)')}</h3></div>
-            <form method="post" action="{$_url}plugin/eponmanager_olts">
+        <div class="box box-success" id="olt-form-box">
+            <div class="box-header with-border"><h3 class="box-title" id="olt-form-title">{Lang::T('Add OLT (Telnet)')}</h3></div>
+            <form method="post" action="{$_url}plugin/eponmanager_olts" id="olt-form">
                 <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                 <input type="hidden" name="action" value="save">
+                <input type="hidden" name="id" id="olt-id" value="0">
                 <div class="box-body">
                     <div class="form-group">
                         <label for="olt-name">{Lang::T('Name')}</label>
@@ -81,10 +93,12 @@
                     <div class="form-group">
                         <label for="olt-pass">{Lang::T('Password')}</label>
                         <input id="olt-pass" type="password" name="password" class="form-control" required autocomplete="new-password">
+                        <p class="help-block epon-help" id="olt-pass-hint" style="display:none">{Lang::T('Leave blank to keep the current password.')}</p>
                     </div>
                     <div class="form-group">
                         <label for="olt-enable">{Lang::T('Enable Password (optional)')}</label>
                         <input id="olt-enable" type="password" name="enable_password" class="form-control" autocomplete="new-password">
+                        <p class="help-block epon-help" id="olt-enable-hint" style="display:none">{Lang::T('Leave blank to keep the current enable password.')}</p>
                     </div>
                     <div class="form-group">
                         <label for="olt-model">{Lang::T('Model hint (optional)')}</label>
@@ -92,7 +106,8 @@
                     </div>
                 </div>
                 <div class="box-footer">
-                    <button type="submit" class="btn btn-success btn-block">{Lang::T('Save OLT')}</button>
+                    <button type="submit" class="btn btn-success btn-block" id="olt-submit-btn">{Lang::T('Save OLT')}</button>
+                    <button type="button" class="btn btn-default btn-block" id="olt-cancel-btn" style="display:none">{Lang::T('Cancel Edit')}</button>
                 </div>
             </form>
         </div>
@@ -103,6 +118,69 @@
     <h4>{Lang::T('OLT Connection Tips')}</h4>
     <p>{Lang::T('Add VSOL EPON OLTs (V1601E or V1600D) using Telnet (default port 23). Passwords are encrypted before saving, and sync always runs in read-only mode. Click Test after saving to verify login.')}</p>
 </div>
+
+{literal}
+<script>
+(function () {
+    var box = document.getElementById('olt-form-box');
+    var title = document.getElementById('olt-form-title');
+    var form = document.getElementById('olt-form');
+    var idInput = document.getElementById('olt-id');
+    var nameInput = document.getElementById('olt-name');
+    var hostInput = document.getElementById('olt-host');
+    var portInput = document.getElementById('olt-port');
+    var userInput = document.getElementById('olt-user');
+    var passInput = document.getElementById('olt-pass');
+    var enableInput = document.getElementById('olt-enable');
+    var modelInput = document.getElementById('olt-model');
+    var passHint = document.getElementById('olt-pass-hint');
+    var enableHint = document.getElementById('olt-enable-hint');
+    var submitBtn = document.getElementById('olt-submit-btn');
+    var cancelBtn = document.getElementById('olt-cancel-btn');
+    var addTitle = title.textContent;
+    var addSubmit = submitBtn.textContent;
+
+    function resetForm() {
+        form.reset();
+        idInput.value = '0';
+        portInput.value = '23';
+        passInput.required = true;
+        passHint.style.display = 'none';
+        enableHint.style.display = 'none';
+        cancelBtn.style.display = 'none';
+        title.textContent = addTitle;
+        submitBtn.textContent = addSubmit;
+        box.classList.remove('box-warning');
+        box.classList.add('box-success');
+    }
+
+    document.querySelectorAll('.epon-edit-olt').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            idInput.value = btn.getAttribute('data-id') || '0';
+            nameInput.value = btn.getAttribute('data-name') || '';
+            hostInput.value = btn.getAttribute('data-host') || '';
+            portInput.value = btn.getAttribute('data-port') || '23';
+            userInput.value = btn.getAttribute('data-username') || '';
+            modelInput.value = btn.getAttribute('data-model') || '';
+            passInput.value = '';
+            enableInput.value = '';
+            passInput.required = false;
+            passHint.style.display = '';
+            enableHint.style.display = '';
+            cancelBtn.style.display = '';
+            title.textContent = 'Edit OLT (Telnet)';
+            submitBtn.textContent = 'Update OLT';
+            box.classList.remove('box-success');
+            box.classList.add('box-warning');
+            nameInput.focus();
+            box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    });
+
+    cancelBtn.addEventListener('click', resetForm);
+})();
+</script>
+{/literal}
 
 </div>
 {include file="sections/footer.tpl"}

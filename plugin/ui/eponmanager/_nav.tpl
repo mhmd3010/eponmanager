@@ -107,6 +107,120 @@
     white-space: nowrap;
 }
 
+.epon-wrap .epon-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 16px;
+}
+
+.epon-wrap .epon-filter-bar .epon-filter-q {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.epon-wrap .epon-filter-bar .epon-filter-select {
+    flex: 0 1 160px;
+    min-width: 130px;
+}
+
+.epon-wrap .epon-filter-bar .epon-filter-action {
+    flex: 0 0 auto;
+}
+
+.epon-wrap .epon-filter-bar .form-group {
+    margin-block-end: 0;
+}
+
+.epon-wrap .epon-table {
+    margin-block-end: 0;
+}
+
+.epon-wrap .epon-table > thead > tr > th {
+    padding: 10px 14px;
+    font-size: 0.78em;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-bottom-width: 1px;
+}
+
+.epon-wrap .epon-table > tbody > tr > td {
+    padding: 12px 14px;
+    vertical-align: middle;
+}
+
+.epon-wrap .epon-onu-primary {
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.epon-wrap .epon-onu-sub {
+    margin-block-start: 2px;
+    font-size: 0.86em;
+    line-height: 1.3;
+}
+
+.epon-wrap .epon-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.epon-wrap .epon-btn-icon {
+    padding-inline-start: 8px;
+}
+
+.epon-wrap .epon-btn-icon .fa {
+    margin-inline-end: 4px;
+}
+
+.epon-wrap .small-box {
+    margin-block-end: 14px;
+}
+
+.epon-wrap .small-box > .inner {
+    padding: 10px 14px;
+}
+
+.epon-wrap .small-box h3 {
+    font-size: 26px;
+    margin: 0 0 2px;
+}
+
+.epon-wrap .small-box p {
+    font-size: 13px;
+    margin: 0;
+}
+
+.epon-wrap .small-box .icon {
+    font-size: 56px;
+    top: 4px;
+    right: 12px;
+}
+
+.epon-wrap .small-box > .small-box-footer {
+    padding: 4px 0;
+    font-size: 12px;
+}
+
+@media (max-width: 767px) {
+    .epon-wrap .epon-filter-bar {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .epon-wrap .epon-filter-bar .epon-filter-q,
+    .epon-wrap .epon-filter-bar .epon-filter-select,
+    .epon-wrap .epon-filter-bar .epon-filter-action {
+        flex: 1 1 100%;
+    }
+}
+
 @media (min-width: 992px) {
     .epon-wrap .epon-equal-row {
         display: flex;
