@@ -400,39 +400,81 @@ function epon_audit_log(
     return (int) $pdo->lastInsertId();
 }
 
+function epon_fetch_url(string $url, int $timeout = 8): array
+{
+    $ua = 'EPONManager/' . EPON_MANAGER_VERSION;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_USERAGENT => $ua,
+        ]);
+        $body = curl_exec($ch);
+        $err = curl_error($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (is_string($body) && $body !== '' && $code >= 200 && $code < 300) {
+            return ['ok' => true, 'body' => $body, 'error' => null];
+        }
+        return ['ok' => false, 'body' => '', 'error' => $err !== '' ? $err : "HTTP {$code}"];
+    }
+
+    $ctx = stream_context_create(['http' => [
+        'timeout' => $timeout,
+        'ignore_errors' => true,
+        'user_agent' => $ua,
+    ]]);
+    $body = @file_get_contents($url, false, $ctx);
+    if (is_string($body) && $body !== '') {
+        return ['ok' => true, 'body' => $body, 'error' => null];
+    }
+    return ['ok' => false, 'body' => '', 'error' => 'Request failed'];
+}
+
 function epon_check_update(bool $force = false): array
 {
     global $config;
     $now = time();
     $checkedAt = (int) ($config['epon_update_checked_at'] ?? 0);
     $latest = (string) ($config['epon_latest_version'] ?? '');
+    $ok = true;
+    $error = null;
 
     if ($force || $checkedAt === 0 || ($now - $checkedAt) >= 21600) {
-        $ctx = stream_context_create(['http' => [
-            'timeout' => 2,
-            'ignore_errors' => true,
-            'user_agent' => 'EPONManager/' . EPON_MANAGER_VERSION,
-        ]]);
-        $body = @file_get_contents(EPON_UPDATE_URL, false, $ctx);
-        if (is_string($body) && $body !== '') {
-            $json = json_decode($body, true);
+        $res = epon_fetch_url(EPON_UPDATE_URL, $force ? 8 : 3);
+        if ($res['ok']) {
+            $json = json_decode($res['body'], true);
             if (is_array($json) && isset($json['version']) && is_string($json['version'])) {
                 $latest = ltrim(trim($json['version']), 'vV');
+            } else {
+                $ok = false;
+                $error = 'Invalid manifest JSON';
             }
+        } else {
+            $ok = false;
+            $error = $res['error'];
         }
+
         if (class_exists('ORM')) {
             epon_set_config('epon_update_checked_at', (string) $now);
-            if ($latest !== '') {
+            if ($ok && $latest !== '') {
                 epon_set_config('epon_latest_version', $latest);
             }
         }
         $config['epon_update_checked_at'] = (string) $now;
-        $config['epon_latest_version'] = $latest;
+        if ($ok && $latest !== '') {
+            $config['epon_latest_version'] = $latest;
+        }
         $checkedAt = $now;
     }
 
     $available = $latest !== '' && version_compare($latest, EPON_MANAGER_VERSION, '>');
     return [
+        'ok' => $ok,
+        'error' => $error,
         'current' => EPON_MANAGER_VERSION,
         'latest' => $latest !== '' ? $latest : EPON_MANAGER_VERSION,
         'available' => $available,

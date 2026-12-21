@@ -541,8 +541,12 @@ function eponmanager_update_check(): void
 {
     epon_boot_ui(Lang::T('Update Check'), 'dashboard', true);
     $info = epon_check_update(true);
+    if (!$info['ok']) {
+        r2(epon_url('plugin/eponmanager'), 'e', "Could not check for updates: {$info['error']}");
+        return;
+    }
     $msg = $info['available']
         ? "Update available: v{$info['latest']} (current v{$info['current']})."
         : "EPONManager is up to date (v{$info['current']}).";
-    r2(U . 'plugin/eponmanager', $info['available'] ? 'w' : 's', $msg);
+    r2(epon_url('plugin/eponmanager'), 's', $msg);
 }

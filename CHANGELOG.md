@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.0.4] - 2026-12-21
+
+### Fixed
+- Update check now uses cURL (with `file_get_contents()` fallback) and reports real connection errors instead of falsely saying "up to date" when GitHub is unreachable or times out.
+- Fixed "Update available" toast showing a red error icon (both Legacy and Ultimate treat any non-`'s'` `r2()` status as `error`).
+
 ## [1.0.3] - 2026-12-21
 
 ### Added
