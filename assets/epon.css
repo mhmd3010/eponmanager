@@ -1,0 +1,105 @@
+/* EPONManager — minimal theme-safe polish scoped strictly under .epon-wrap.
+ * Uses native PHPNuxBill AdminLTE / Bootstrap 3 classes for all colors, surfaces & layout.
+ */
+
+.epon-wrap .epon-num {
+    font-variant-numeric: tabular-nums;
+}
+
+.epon-wrap .epon-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+}
+
+.epon-wrap .epon-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 16px;
+}
+
+.epon-wrap .epon-nav-meta {
+    margin-inline-start: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.epon-wrap .epon-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.epon-wrap .epon-truncate {
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.epon-wrap .epon-label-cap {
+    font-size: 0.78em;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.epon-wrap :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.epon-wrap .modal-body {
+    overscroll-behavior: contain;
+}
+
+.epon-wrap .epon-dl {
+    display: grid;
+    grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
+    gap: 6px 16px;
+    margin-block-end: 0;
+}
+
+.epon-wrap .epon-dl dt {
+    font-weight: 600;
+}
+
+.epon-wrap .epon-dl dd {
+    margin-inline-start: 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+@media (hover: hover) {
+    .epon-wrap .table-hover > tbody > tr:hover {
+        transition: background-color 120ms ease;
+    }
+}
+
+@media (max-width: 767px) {
+    .epon-wrap input.form-control,
+    .epon-wrap select.form-control,
+    .epon-wrap textarea.form-control {
+        font-size: 16px;
+        min-height: 44px;
+    }
+
+    .epon-wrap .btn {
+        min-height: 40px;
+    }
+
+    .epon-wrap .epon-nav-meta {
+        margin-inline-start: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .epon-wrap * {
+        animation: none !important;
+        transition: none !important;
+    }
+}

@@ -1,0 +1,62 @@
+<?php
+
+/**
+ * PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ * EPONManager Plugin — VSOL EPON OLT & ONU Management
+ * Dual-compatible with PHPNuxBill Ultimate (folder plugin) and Legacy (root entry).
+ * @author Mahmud
+ **/
+
+if (defined('EPON_MANAGER_VERSION')) {
+    return;
+}
+
+define('EPON_MANAGER_VERSION', '1.0.0');
+define('EPON_DB_VERSION', 1);
+define(
+    'EPON_PLUGIN_DIR',
+    is_dir(__DIR__ . '/eponmanager') ? __DIR__ . '/eponmanager' : __DIR__
+);
+define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
+define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/plugin.json');
+
+require_once EPON_PLUGIN_DIR . '/includes/core.php';
+require_once EPON_PLUGIN_DIR . '/includes/transport.php';
+require_once EPON_PLUGIN_DIR . '/includes/drivers.php';
+require_once EPON_PLUGIN_DIR . '/includes/engine.php';
+require_once EPON_PLUGIN_DIR . '/controllers/admin.php';
+
+if (function_exists('register_menu')) {
+    register_menu(
+        'EPON Manager',
+        true,
+        'eponmanager',
+        'AFTER_MESSAGE',
+        'ion ion-network',
+        '',
+        'info',
+        ['SuperAdmin', 'Admin', 'Support', 'Report']
+    );
+}
+
+$eponRoutes = [
+    'eponmanager_olts',
+    'eponmanager_onus',
+    'eponmanager_onu',
+    'eponmanager_isps',
+    'eponmanager_alerts',
+    'eponmanager_logs',
+    'eponmanager_sync',
+    'eponmanager_update_check',
+];
+foreach ($eponRoutes as $fn) {
+    if (function_exists('register_route')) {
+        register_route($fn, 'admin');
+    } elseif (function_exists('register_menu')) {
+        register_menu('', true, $fn, '', '', '', '', ['SuperAdmin', 'Admin', 'Support', 'Report']);
+    }
+}
+
+if (PHP_SAPI !== 'cli' && class_exists('ORM')) {
+    epon_migrate_schema();
+}

@@ -1,0 +1,12 @@
+.env
+*.lock
+*.log
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+vendor/
+cache/
+tests/tmp/

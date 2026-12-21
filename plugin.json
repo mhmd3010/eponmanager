@@ -1,0 +1,35 @@
+{
+  "name": "EPONManager",
+  "slug": "eponmanager",
+  "version": "1.0.0",
+  "description": "Manage VSOL EPON OLTs and ONUs from PHPNuxBill: read-only sync, MAC search, live optical diagnostics, VLAN change with auto-rollback, description edit, ONU reboot, alerts, and audit log.",
+  "author": "Mahmud",
+  "url": "https://t.me/mhmd_3010",
+  "github": "https://github.com/mhmd3010/eponmanager",
+  "update_url": "https://raw.githubusercontent.com/mhmd3010/eponmanager/master/plugin.json",
+  "requires_php": "8.2",
+  "requires_extensions": ["pdo", "pdo_mysql"],
+  "main": "eponmanager.php",
+  "routes": [
+    { "function": "eponmanager", "access": "admin" },
+    { "function": "eponmanager_olts", "access": "admin" },
+    { "function": "eponmanager_onus", "access": "admin" },
+    { "function": "eponmanager_onu", "access": "admin" },
+    { "function": "eponmanager_isps", "access": "admin" },
+    { "function": "eponmanager_alerts", "access": "admin" },
+    { "function": "eponmanager_logs", "access": "admin" },
+    { "function": "eponmanager_sync", "access": "admin" },
+    { "function": "eponmanager_update_check", "access": "admin" }
+  ],
+  "menus": [
+    {
+      "type": "menu",
+      "name": "EPON Manager",
+      "admin": true,
+      "function": "eponmanager",
+      "position": "AFTER_MESSAGE",
+      "icon": "ion ion-network",
+      "auth": ["SuperAdmin", "Admin", "Support", "Report"]
+    }
+  ]
+}
