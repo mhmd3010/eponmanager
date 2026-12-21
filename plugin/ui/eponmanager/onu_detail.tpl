@@ -68,15 +68,33 @@
                     <dt>{Lang::T('Temperature')}</dt><dd class="epon-num">{if $onu.temp_c !== null}{$onu.temp_c} °C{else}—{/if}</dd>
                     <dt>{Lang::T('Voltage')}</dt><dd class="epon-num">{if $onu.volt_v !== null}{$onu.volt_v} V{else}—{/if}</dd>
                     <dt>{Lang::T('TX Bias')}</dt><dd class="epon-num">{if $onu.bias_ma !== null}{$onu.bias_ma} mA{else}—{/if}</dd>
-                    <dt>{Lang::T('Connected MACs')}</dt>
-                    <dd>
-                        {if $connected_list}
-                            {foreach $connected_list as $cm}
-                                <span class="label label-default epon-mono">{$cm|escape}</span>
-                            {/foreach}
-                        {else}<span class="text-muted">—</span>{/if}
-                    </dd>
                 </dl>
+            </div>
+        </div>
+
+        <div class="box box-default">
+            <div class="box-header with-border">
+                <h3 class="box-title">{Lang::T('Connected Devices')} <small class="epon-num text-muted">({$connected_devices|@count})</small></h3>
+            </div>
+            <div class="box-body table-responsive no-padding">
+                <table class="table table-condensed table-hover table-striped epon-table">
+                    <thead>
+                        <tr>
+                            <th>{Lang::T('Device MAC')}</th>
+                            <th class="text-right">{Lang::T('VLAN')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach $connected_devices as $dev}
+                            <tr>
+                                <td class="epon-mono">{$dev.mac|escape}</td>
+                                <td class="text-right epon-num">{if $dev.vlan !== null}{$dev.vlan}{else}—{/if}</td>
+                            </tr>
+                        {foreachelse}
+                            <tr><td colspan="2" class="text-center text-muted">{Lang::T('No connected devices learned.')}</td></tr>
+                        {/foreach}
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

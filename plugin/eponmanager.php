@@ -16,7 +16,7 @@ if (defined('EPON_MANAGER_VERSION')) {
 }
 
 define('EPON_MANAGER_VERSION', '1.2.2');
-define('EPON_DB_VERSION', 1);
+define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
 define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
@@ -73,6 +73,7 @@ function epon_migrate_schema(bool $force = false): void
             mac_norm CHAR(12) NOT NULL,
             connected_macs TEXT NULL,
             connected_macs_norm TEXT NULL,
+            connected_devices_json TEXT NULL,
             status VARCHAR(16) NOT NULL,
             distance_m INT UNSIGNED NOT NULL DEFAULT 0,
             uptime_sec INT UNSIGNED NOT NULL DEFAULT 0,
@@ -174,6 +175,11 @@ function epon_migrate_schema(bool $force = false): void
 
     foreach ($ddl as $sql) {
         $pdo->exec($sql);
+    }
+
+    $hasConnectedDevices = $pdo->query("SHOW COLUMNS FROM tbl_epon_onus LIKE 'connected_devices_json'")->fetch();
+    if ($hasConnectedDevices === false) {
+        $pdo->exec('ALTER TABLE tbl_epon_onus ADD COLUMN connected_devices_json TEXT NULL AFTER connected_macs_norm');
     }
 
     epon_set_config('epon_db_version', (string) EPON_DB_VERSION);
@@ -984,21 +990,46 @@ final class EponVsolParser
     }
 
     /** @return array<string, list<string>> */
-    public function parseMacAddressTable(string $raw): array
+    /** @return array<string, list<array{mac: string, vlan: int}>> */
+    public function parseMacAddressTableDetailed(string $raw): array
     {
         $map = [];
         foreach ($this->lines($this->reader->cleanOutput($raw)) as $line) {
-            if (preg_match('/^\s*\d+\s+\d+\s+([0-9a-fA-F:]{17})\s+(EPON0\/\d+)\s+(\d+)\s+\d+/', $line, $m) !== 1) {
+            if (preg_match('/^\s*\d+\s+(\d+)\s+([0-9a-fA-F:]{17})\s+(EPON0\/\d+)\s+(\d+)\s+\d+/', $line, $m) !== 1) {
                 continue;
             }
-            $key = $m[2] . ':' . (int) $m[3];
-            $mac = strtolower($m[1]);
+            $vlan = (int) $m[1];
+            $mac = strtolower($m[2]);
+            $key = $m[3] . ':' . (int) $m[4];
             if (!isset($map[$key])) {
                 $map[$key] = [];
             }
-            if (!in_array($mac, $map[$key], true)) {
-                $map[$key][] = $mac;
+            $exists = false;
+            foreach ($map[$key] as $item) {
+                if ($item['mac'] === $mac && $item['vlan'] === $vlan) {
+                    $exists = true;
+                    break;
+                }
             }
+            if (!$exists) {
+                $map[$key][] = ['mac' => $mac, 'vlan' => $vlan];
+            }
+        }
+        return $map;
+    }
+
+    /** @return array<string, list<string>> */
+    public function parseMacAddressTable(string $raw): array
+    {
+        $map = [];
+        foreach ($this->parseMacAddressTableDetailed($raw) as $key => $devices) {
+            $macs = [];
+            foreach ($devices as $dev) {
+                if (!in_array($dev['mac'], $macs, true)) {
+                    $macs[] = $dev['mac'];
+                }
+            }
+            $map[$key] = $macs;
         }
         return $map;
     }
@@ -1283,8 +1314,8 @@ final class EponVsolDriver
                 }
                 $this->transport->exec(sprintf('interface epon 0/%d', $pon));
                 try {
-                    foreach ($this->parser->parseMacAddressTable($this->transport->exec('show pon mac-address-table')) as $k => $macs) {
-                        $macTable[$k] = $macs;
+                    foreach ($this->parser->parseMacAddressTableDetailed($this->transport->exec('show pon mac-address-table')) as $k => $devices) {
+                        $macTable[$k] = $devices;
                     }
                 } finally {
                     $this->transport->exec('exit');
@@ -1296,12 +1327,14 @@ final class EponVsolDriver
 
         $merged = [];
         foreach ($status as $key => $row) {
-            $conn = $macTable[$key] ?? [];
+            $devices = $macTable[$key] ?? [];
+            $conn = array_values(array_unique(array_column($devices, 'mac')));
             $merged[] = array_merge(
                 $row,
                 [
                     'connected_macs' => $conn !== [] ? implode(', ', $conn) : null,
                     'connected_macs_norm' => $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null,
+                    'connected_devices_json' => $devices !== [] ? json_encode($devices) : null,
                 ],
                 $basic[$key] ?? ['vendor' => null, 'model' => null, 'hw_ver' => null, 'sw_ver' => null],
                 ['temp_c' => null, 'volt_v' => null, 'bias_ma' => null, 'tx_dbm' => null, 'rx_dbm' => null],
@@ -1333,12 +1366,15 @@ final class EponVsolDriver
             throw new RuntimeException('ONU did not respond to live query (offline or rebooting).');
         }
 
-        $macMap = $this->parser->parseMacAddressTable($macRaw);
+        $detailedMap = $this->parser->parseMacAddressTableDetailed($macRaw);
+        $devices = $detailedMap[sprintf('EPON0/%d:%d', $pon, $onu)] ?? [];
+        $macs = array_values(array_unique(array_column($devices, 'mac')));
         return [
             'rtt_tq' => $this->parser->parseRtt($rttRaw),
             'opm_diag' => $this->parser->parseLiveOpmDiag($opmRaw),
             'vlan' => $vlan,
-            'connected_macs' => $macMap[sprintf('EPON0/%d:%d', $pon, $onu)] ?? [],
+            'connected_macs' => $macs,
+            'connected_devices' => $devices,
         ];
     }
 
@@ -1799,16 +1835,17 @@ final class EponSyncWorker
     {
         $stmt = $this->pdo->prepare(
             'INSERT INTO tbl_epon_onus (
-                olt_id, pon, onu_id, mac, mac_norm, connected_macs, connected_macs_norm,
+                olt_id, pon, onu_id, mac, mac_norm, connected_macs, connected_macs_norm, connected_devices_json,
                 status, distance_m, uptime_sec, last_reg_at, last_dereg_at, last_dereg_reason,
                 vendor, model, hw_ver, sw_ver, description, type,
                 rx_dbm, tx_dbm, temp_c, volt_v, bias_ma, first_seen, last_seen, missing_since
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
         );
         $stmt->execute([
             $oltId, $row['pon'], $row['onu_id'],
             epon_utf8_nn((string) $row['mac']), epon_utf8_nn((string) $row['mac_norm']),
             epon_utf8($row['connected_macs'] ?? null), epon_utf8($row['connected_macs_norm'] ?? null),
+            epon_utf8($row['connected_devices_json'] ?? null),
             epon_utf8_nn((string) $row['status']), (int) $row['distance_m'], (int) $row['uptime_sec'],
             $this->mysqlDt($row['last_reg_at'] ?? null), $this->mysqlDt($row['last_dereg_at'] ?? null),
             epon_utf8($row['last_dereg_reason'] ?? null),
@@ -1827,7 +1864,7 @@ final class EponSyncWorker
         $statusVal = epon_utf8_nn((string) $row['status']);
         $stmt = $this->pdo->prepare(
             'UPDATE tbl_epon_onus SET
-                mac = ?, mac_norm = ?, connected_macs = ?, connected_macs_norm = ?, status = ?,
+                mac = ?, mac_norm = ?, connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?, status = ?,
                 distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END, uptime_sec = ?,
                 last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
                 vendor = ?, model = ?, hw_ver = ?, sw_ver = ?, description = ?, type = ?,
@@ -1842,6 +1879,7 @@ final class EponSyncWorker
         $stmt->execute([
             epon_utf8_nn((string) $row['mac']), epon_utf8_nn((string) $row['mac_norm']),
             epon_utf8($row['connected_macs'] ?? null), epon_utf8($row['connected_macs_norm'] ?? null),
+            epon_utf8($row['connected_devices_json'] ?? null),
             $statusVal, (int) $row['distance_m'], (int) $row['distance_m'], (int) $row['uptime_sec'],
             $this->mysqlDt($row['last_reg_at'] ?? null), $this->mysqlDt($row['last_dereg_at'] ?? null),
             epon_utf8($row['last_dereg_reason'] ?? null),
@@ -1863,7 +1901,7 @@ final class EponSyncWorker
         if ($prev['missing_since'] !== null) {
             return true;
         }
-        foreach (['mac', 'mac_norm', 'connected_macs', 'connected_macs_norm', 'status', 'last_dereg_reason', 'vendor', 'model', 'hw_ver', 'sw_ver', 'description', 'type'] as $f) {
+        foreach (['mac', 'mac_norm', 'connected_macs', 'connected_macs_norm', 'connected_devices_json', 'status', 'last_dereg_reason', 'vendor', 'model', 'hw_ver', 'sw_ver', 'description', 'type'] as $f) {
             if (($prev[$f] ?? null) !== ($row[$f] ?? null)) {
                 return true;
             }
@@ -2621,20 +2659,22 @@ function eponmanager_onu(): void
             $opm = $live['opm_diag'];
             $vlan = $live['vlan'];
             $conn = $live['connected_macs'];
+            $devices = $live['connected_devices'] ?? [];
             $connStr = $conn !== [] ? implode(', ', $conn) : null;
             $connNorm = $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null;
+            $devicesJson = $devices !== [] ? json_encode($devices) : null;
 
             $pdo->prepare(
                 'UPDATE tbl_epon_onus SET
                     rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
                     temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
                     vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
-                    connected_macs = ?, connected_macs_norm = ?
+                    connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?
                  WHERE id = ?'
             )->execute([
                 $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
                 $vlan['mode'], $vlan['pvid'], $vlan['pri'], date('Y-m-d H:i:s'),
-                $connStr, $connNorm, $id,
+                $connStr, $connNorm, $devicesJson, $id,
             ]);
 
             $stmt->execute([$id]);
@@ -2656,11 +2696,25 @@ function eponmanager_onu(): void
     $auditStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
     $history = $auditStmt->fetchAll(PDO::FETCH_ASSOC);
 
+    $connectedDevices = [];
+    if (!empty($onu['connected_devices_json'])) {
+        $decoded = json_decode((string) $onu['connected_devices_json'], true);
+        if (is_array($decoded)) {
+            $connectedDevices = $decoded;
+        }
+    } elseif (!empty($onu['connected_macs'])) {
+        foreach (array_map('trim', explode(',', (string) $onu['connected_macs'])) as $m) {
+            if ($m !== '') {
+                $connectedDevices[] = ['mac' => $m, 'vlan' => null];
+            }
+        }
+    }
+
     $ui->assign('onu', $onu);
     $ui->assign('isps', $isps);
     $ui->assign('history', $history);
     $ui->assign('live_error', $liveError);
-    $ui->assign('connected_list', $onu['connected_macs'] ? array_map('trim', explode(',', (string) $onu['connected_macs'])) : []);
+    $ui->assign('connected_devices', $connectedDevices);
     epon_render('onu_detail.tpl');
 }
 
