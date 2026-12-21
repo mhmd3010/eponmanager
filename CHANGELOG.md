@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.1.1] - 2026-12-21
+
+### Fixed
+- Sync now uses a non-blocking per-OLT lock (`LOCK_EX | LOCK_NB`), so if a sync is already running for that OLT, overlapping cron runs or manual **Sync Now** clicks skip immediately instead of waiting and running again (and never trigger false failure alerts).
+
+### Changed
+- Reorganized the **Settings** page into balanced equal-height **Plugin Updates** and **Scheduled Sync** cards, added a **Copy** button for the cron command and a quick **Sync Logs** link, and removed duplicate path and callout text.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

@@ -96,6 +96,38 @@
     overflow-wrap: break-word;
 }
 
+.epon-wrap .epon-help {
+    margin: 8px 0 0;
+    font-size: 0.9em;
+}
+
+.epon-wrap .epon-col-fit {
+    width: 1%;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    .epon-wrap .epon-equal-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+    }
+
+    .epon-wrap .epon-equal-row > [class*="col-"] {
+        display: flex;
+    }
+
+    .epon-wrap .epon-equal-row > [class*="col-"] > .box {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .epon-wrap .epon-equal-row > [class*="col-"] > .box > .box-body {
+        flex: 1 1 auto;
+    }
+}
+
 @media (hover: hover) {
     .epon-wrap .table-hover > tbody > tr:hover {
         transition: background-color 120ms ease;

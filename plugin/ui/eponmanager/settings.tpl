@@ -1,23 +1,23 @@
 {include file="sections/header.tpl"}
 {include file=$epon_nav_tpl}
 
-<div class="row">
-    <div class="col-md-6">
-        <div class="box box-primary">
+<div class="row epon-equal-row">
+    <div class="col-md-5">
+        <div class="box box-default">
             <div class="box-header with-border">
-                <h3 class="box-title">{Lang::T('Plugin Version & Updates')}</h3>
+                <h3 class="box-title">{Lang::T('Plugin Updates')}</h3>
             </div>
             <div class="box-body">
                 <dl class="epon-dl">
-                    <dt>{Lang::T('Installed Version')}</dt>
-                    <dd class="epon-num"><strong>v{$epon_version}</strong> <small class="text-muted">(DB schema v{$db_version})</small></dd>
-                    <dt>{Lang::T('Latest Version')}</dt>
+                    <dt>{Lang::T('Installed')}</dt>
+                    <dd class="epon-num"><strong>v{$epon_version}</strong> <small class="text-muted">(DB v{$db_version})</small></dd>
+                    <dt>{Lang::T('Latest')}</dt>
                     <dd class="epon-num">
                         v{$update_info.latest}
                         {if $update_info.available}
-                            <span class="label label-info">{Lang::T('Update Available')}</span>
+                            <span class="label label-info"><i class="fa fa-arrow-circle-up" aria-hidden="true"></i> {Lang::T('Update Available')}</span>
                         {else}
-                            <span class="label label-success">{Lang::T('Up to date')}</span>
+                            <span class="label label-success"><i class="fa fa-check" aria-hidden="true"></i> {Lang::T('Up to date')}</span>
                         {/if}
                     </dd>
                     <dt>{Lang::T('Last Checked')}</dt>
@@ -37,27 +37,35 @@
         </div>
     </div>
 
-    <div class="col-md-6">
+    <div class="col-md-7">
         <div class="box box-default">
             <div class="box-header with-border">
-                <h3 class="box-title">{Lang::T('Sync Status')}</h3>
+                <h3 class="box-title">{Lang::T('Scheduled Sync')}</h3>
             </div>
             <div class="box-body">
-                <dl class="epon-dl">
-                    <dt>{Lang::T('Last Sync')}</dt>
-                    <dd class="epon-num">
-                        <strong>{$latest_sync_ago}</strong>
-                        {if $latest_sync_at}
-                            <br><small class="text-muted">{$latest_sync_at}</small>
-                        {/if}
-                    </dd>
-                    <dt>{Lang::T('Cron Script')}</dt>
-                    <dd><code class="epon-mono">{$cron_script|escape}</code></dd>
-                </dl>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="epon-cron-cmd">{Lang::T('Cron Command (every 5 minutes)')}</label>
+                    <div class="input-group">
+                        <input id="epon-cron-cmd" type="text" class="form-control epon-mono" value="{$epon_cron_cmd|escape}" readonly onclick="this.select()">
+                        <span class="input-group-btn">
+                            <button type="button" class="btn btn-default" id="epon-copy-cron" title="{Lang::T('Copy command')}">
+                                <i class="fa fa-copy" aria-hidden="true"></i> {Lang::T('Copy')}
+                            </button>
+                        </span>
+                    </div>
+                    <p class="help-block text-muted epon-help">
+                        {Lang::T('Runs in read-only mode with per-OLT non-blocking locks (overlapping syncs are skipped) and aborts if ONU count drops by more than 50%.')}
+                    </p>
+                </div>
             </div>
-            <div class="box-body" style="padding-top:0;">
-                <label for="epon-cron-cmd">{Lang::T('Cron Command (every 5 minutes)')}</label>
-                <input id="epon-cron-cmd" type="text" class="form-control epon-mono" value="{$epon_cron_cmd|escape}" readonly onclick="this.select()">
+            <div class="box-footer epon-actions">
+                <span class="text-muted epon-num">
+                    {Lang::T('Last Sync')}: <strong>{$latest_sync_ago}</strong>
+                    {if $latest_sync_at} <small>({$latest_sync_at})</small>{/if}
+                </span>
+                <a href="{$_url}plugin/eponmanager_logs&view=sync" class="btn btn-default btn-sm" style="margin-inline-start:auto;">
+                    <i class="fa fa-list" aria-hidden="true"></i> {Lang::T('Sync Logs')}
+                </a>
             </div>
         </div>
     </div>
@@ -65,7 +73,7 @@
 
 <div class="box box-default">
     <div class="box-header with-border">
-        <h3 class="box-title">{Lang::T('OLT Sync Schedule')}</h3>
+        <h3 class="box-title">{Lang::T('OLT Sync Status')}</h3>
     </div>
     <div class="box-body table-responsive no-padding">
         <table class="table table-hover table-striped">
@@ -73,9 +81,9 @@
                 <tr>
                     <th>{Lang::T('OLT')}</th>
                     <th>{Lang::T('Model')}</th>
-                    <th>{Lang::T('Status')}</th>
+                    <th class="epon-col-fit">{Lang::T('Status')}</th>
                     <th>{Lang::T('Last Sync')}</th>
-                    <th class="text-right">{Lang::T('Action')}</th>
+                    <th class="text-right epon-col-fit">{Lang::T('Action')}</th>
                 </tr>
             </thead>
             <tbody>
@@ -83,7 +91,7 @@
                     <tr>
                         <td><strong>{$olt.name|escape}</strong></td>
                         <td>{$olt.model|default:'—'|escape}</td>
-                        <td>
+                        <td class="epon-col-fit">
                             {if $olt.status eq 'ok'}
                                 <span class="label label-success"><i class="fa fa-check" aria-hidden="true"></i> OK</span>
                             {elseif $olt.status eq 'error'}
@@ -94,12 +102,13 @@
                         </td>
                         <td class="epon-num">
                             {$olt.last_sync_ago}
-                            {if $olt.last_sync_at}<br><small class="text-muted">{$olt.last_sync_at}</small>{/if}
+                            {if $olt.last_sync_at} <small class="text-muted">({$olt.last_sync_at})</small>{/if}
                         </td>
-                        <td class="text-right">
+                        <td class="text-right epon-col-fit">
                             <form method="post" action="{$_url}plugin/eponmanager_sync" style="display:inline">
                                 <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                                 <input type="hidden" name="olt_id" value="{$olt.id}">
+                                <input type="hidden" name="from" value="settings">
                                 <button type="submit" class="btn btn-xs btn-default">
                                     <i class="fa fa-refresh" aria-hidden="true"></i> {Lang::T('Sync Now')}
                                 </button>
@@ -114,10 +123,30 @@
     </div>
 </div>
 
-<div class="bs-callout bs-callout-info">
-    <h4>{Lang::T('About Scheduled Sync')}</h4>
-    <p>{Lang::T('Add the cron command above on your server to sync OLTs every 5 minutes in the background. Sync always uses a strict read-only command allowlist with per-OLT locking and aborts automatically if ONU count drops by more than 50%.')}</p>
-</div>
+<script>
+(function () {
+    var btn = document.getElementById('epon-copy-cron');
+    var input = document.getElementById('epon-cron-cmd');
+    if (!btn || !input) return;
+    btn.addEventListener('click', function () {
+        input.select();
+        var done = function () {
+            var old = btn.innerHTML;
+            btn.innerHTML = '<i class="fa fa-check" aria-hidden="true"></i> Copied';
+            setTimeout(function () { btn.innerHTML = old; }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(input.value).then(done).catch(function () {
+                document.execCommand('copy');
+                done();
+            });
+        } else {
+            document.execCommand('copy');
+            done();
+        }
+    });
+})();
+</script>
 
 </div>
 {include file="sections/footer.tpl"}

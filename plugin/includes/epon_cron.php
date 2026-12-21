@@ -48,6 +48,10 @@ foreach ($olts as $olt) {
     $name = (string) $olt['name'];
     $driver = epon_driver_for_olt($olt, true);
     $res = $worker->syncOlt($oltId, $driver);
+    if (!empty($res['skipped'])) {
+        echo '[' . date('Y-m-d H:i:s') . "] [SKIP] OLT #{$oltId} ({$name}): {$res['error']}\n";
+        continue;
+    }
     $status = $res['ok'] ? 'OK' : 'ERR';
     $detail = $res['ok'] ? "{$res['rows']} ONUs" : (string) $res['error'];
     echo '[' . date('Y-m-d H:i:s') . "] [{$status}] OLT #{$oltId} ({$name}): {$detail}\n";

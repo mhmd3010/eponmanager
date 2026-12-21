@@ -290,7 +290,11 @@ function epon_decrypt(?string $encoded): string
     throw new RuntimeException('Unsupported credential encoding.');
 }
 
-function epon_with_lock(int $oltId, callable $fn): mixed
+final class EponLockBusyException extends RuntimeException
+{
+}
+
+function epon_with_lock(int $oltId, callable $fn, bool $nonBlocking = false): mixed
 {
     $dir = sys_get_temp_dir() . '/eponmanager_locks';
     if (!is_dir($dir)) {
@@ -301,8 +305,12 @@ function epon_with_lock(int $oltId, callable $fn): mixed
     if (!is_resource($fh)) {
         throw new RuntimeException("Unable to open lock file for OLT #{$oltId}.");
     }
-    if (!flock($fh, LOCK_EX)) {
+    $flags = $nonBlocking ? (LOCK_EX | LOCK_NB) : LOCK_EX;
+    if (!flock($fh, $flags)) {
         fclose($fh);
+        if ($nonBlocking) {
+            throw new EponLockBusyException("Sync already in progress for OLT #{$oltId}.");
+        }
         throw new RuntimeException("Unable to acquire lock for OLT #{$oltId}.");
     }
     try {

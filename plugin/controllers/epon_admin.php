@@ -517,7 +517,8 @@ function eponmanager_logs(): void
 function eponmanager_sync(): void
 {
     epon_boot_ui(Lang::T('Sync OLT'), 'dashboard', true);
-    epon_require_post_csrf(epon_url('plugin/eponmanager'));
+    $back = ($_POST['from'] ?? '') === 'settings' ? 'plugin/eponmanager_settings' : 'plugin/eponmanager';
+    epon_require_post_csrf(epon_url($back));
 
     $oltId = (int) ($_POST['olt_id'] ?? 0);
     $pdo = ORM::get_db();
@@ -525,16 +526,20 @@ function eponmanager_sync(): void
     $stmt->execute([$oltId]);
     $olt = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!is_array($olt)) {
-        r2(U . 'plugin/eponmanager', 'e', Lang::T('OLT not found.'));
+        r2(U . $back, 'e', Lang::T('OLT not found.'));
         exit;
     }
 
     $worker = new EponSyncWorker($pdo);
     $res = $worker->syncOlt($oltId, epon_driver_for_olt($olt, true));
+    if (!empty($res['skipped'])) {
+        r2(U . $back, 'e', "Sync skipped for {$olt['name']}: {$res['error']}");
+        return;
+    }
     $msg = $res['ok']
         ? "Synced {$olt['name']}: {$res['rows']} ONUs."
         : "Sync failed for {$olt['name']}: {$res['error']}";
-    r2(U . 'plugin/eponmanager', $res['ok'] ? 's' : 'e', $msg);
+    r2(U . $back, $res['ok'] ? 's' : 'e', $msg);
 }
 
 function eponmanager_settings(): void

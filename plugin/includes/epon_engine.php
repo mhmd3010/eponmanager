@@ -233,39 +233,44 @@ final class EponSyncWorker
     ) {
     }
 
-    /** @return array{ok: bool, rows: int, error: ?string} */
+    /** @return array{ok: bool, rows: int, error: ?string, skipped?: bool} */
     public function syncOlt(int $oltId, EponVsolDriver $driver, ?DateTimeImmutable $now = null): array
     {
         $alerts = $this->alerts ?? new EponAlertsEngine($this->pdo);
 
-        return epon_with_lock($oltId, function () use ($oltId, $driver, $now, $alerts): array {
-            $startedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
-            try {
-                $snapshot = $driver->fetchSnapshot();
-                $count = count($snapshot);
-                $prevActive = $this->countActiveOnus($oltId);
+        try {
+            return epon_with_lock($oltId, function () use ($oltId, $driver, $now, $alerts): array {
+                $startedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+                try {
+                    $snapshot = $driver->fetchSnapshot();
+                    $count = count($snapshot);
+                    $prevActive = $this->countActiveOnus($oltId);
 
-                if ($prevActive > 0 && $count < ($prevActive * 0.5)) {
-                    throw new RuntimeException("Snapshot count dropped by >50% ({$count} vs previous {$prevActive}); aborting.");
+                    if ($prevActive > 0 && $count < ($prevActive * 0.5)) {
+                        throw new RuntimeException("Snapshot count dropped by >50% ({$count} vs previous {$prevActive}); aborting.");
+                    }
+
+                    $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+                    $this->applySnapshot($oltId, $snapshot, $finishedAt);
+                    $this->refreshIdentity($oltId, $driver);
+                    $this->recordRun($oltId, $startedAt, $finishedAt, true, $count, null);
+                    $alerts->evaluateAfterSync($oltId, true, $now);
+
+                    return ['ok' => true, 'rows' => $count, 'error' => null];
+                } catch (Throwable $e) {
+                    $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
+                    $this->recordRun($oltId, $startedAt, $finishedAt, false, 0, $e->getMessage());
+                    $alerts->evaluateAfterSync($oltId, false, $now);
+
+                    return ['ok' => false, 'rows' => 0, 'error' => $e->getMessage()];
+                } finally {
+                    $driver->close();
                 }
-
-                $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
-                $this->applySnapshot($oltId, $snapshot, $finishedAt);
-                $this->refreshIdentity($oltId, $driver);
-                $this->recordRun($oltId, $startedAt, $finishedAt, true, $count, null);
-                $alerts->evaluateAfterSync($oltId, true, $now);
-
-                return ['ok' => true, 'rows' => $count, 'error' => null];
-            } catch (Throwable $e) {
-                $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
-                $this->recordRun($oltId, $startedAt, $finishedAt, false, 0, $e->getMessage());
-                $alerts->evaluateAfterSync($oltId, false, $now);
-
-                return ['ok' => false, 'rows' => 0, 'error' => $e->getMessage()];
-            } finally {
-                $driver->close();
-            }
-        });
+            }, true);
+        } catch (EponLockBusyException) {
+            $driver->close();
+            return ['ok' => false, 'skipped' => true, 'rows' => 0, 'error' => 'Sync already in progress for this OLT.'];
+        }
     }
 
     /** @param list<array<string, mixed>> $snapshot */
