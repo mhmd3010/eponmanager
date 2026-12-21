@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.0.2');
+define('EPON_MANAGER_VERSION', '1.0.3');
 define('EPON_DB_VERSION', 1);
 define(
     'EPON_PLUGIN_DIR',

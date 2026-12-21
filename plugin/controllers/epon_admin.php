@@ -49,6 +49,7 @@ function epon_boot_ui(string $title, string $tab, bool $requireAdmin = false): a
     $relDir = basename(EPON_PLUGIN_DIR) === 'plugin' ? '' : basename(EPON_PLUGIN_DIR) . '/';
     $cssUrl = rtrim(APP_URL, '/') . '/system/plugin/' . $relDir . 'assets/epon.css?v=' . $cssVer;
     $ui->assign('epon_css_url', $cssUrl);
+    $ui->assign('epon_cron_cmd', '*/5 * * * * php ' . EPON_PLUGIN_DIR . '/includes/epon_cron.php >> /var/log/epon_sync.log 2>&1');
 
     return $admin;
 }

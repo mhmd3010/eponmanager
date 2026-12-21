@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.0.3] - 2026-12-21
+
+### Added
+- Added plugin footer credit (`EPONManager | Mahmud | V 1.0.3`) matching `dataUsage` across all plugin pages.
+- Added the exact ready-to-copy cron sync command inside the OLTs info box using `EPON_PLUGIN_DIR`.
+
 ## [1.0.2] - 2026-12-21
 
 ### Security

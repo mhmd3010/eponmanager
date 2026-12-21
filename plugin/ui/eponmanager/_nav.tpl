@@ -47,3 +47,27 @@
     {/if}
 
     <div id="epon-live-status" class="sr-only" role="status" aria-live="polite"></div>
+
+    <script>
+    (function () {
+        function injectEponFooter() {
+            var footer = document.querySelector('.main-footer, .theme-footer, footer');
+            if (!footer || document.getElementById('epon_footer_brand')) return;
+            var span = document.createElement('span');
+            span.id = 'epon_footer_brand';
+            span.innerHTML = '<b>EPONManager</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | V {$epon_version|escape:'javascript'}';
+            if (footer.classList.contains('main-footer')) {
+                if (window.getComputedStyle(footer).position === 'static') footer.style.position = 'relative';
+                span.style.cssText = 'position:absolute; right:20px; top:50%; transform:translateY(-50%); z-index:2;';
+            } else {
+                span.style.cssText = 'margin-left:auto;';
+            }
+            footer.appendChild(span);
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', injectEponFooter);
+        } else {
+            injectEponFooter();
+        }
+    })();
+    </script>
