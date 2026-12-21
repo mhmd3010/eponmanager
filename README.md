@@ -48,7 +48,13 @@ Manage your EPON OLTs and ONUs right inside PHPNuxBill. Search customers by MAC,
 
 Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** — or upload the repo ZIP.
 
-Installs cleanly as a flat plugin (`eponmanager.php` + `ui/eponmanager/*.tpl`) with no extra `includes/`, `controllers/`, or `assets/` folders. Database tables are created automatically the first time you open the plugin.
+Files live inside `plugin/` (`plugin/eponmanager.php` + `plugin/ui/eponmanager/*.tpl`) so PHPNuxBill Legacy's Plugin Manager copies them straight into `system/plugin/`. For manual install:
+
+```bash
+cp -r plugin/* /path/to/phpnuxbill/system/plugin/
+```
+
+Database tables are created automatically the first time you open the plugin.
 
 ### Scheduled Sync (every 5 minutes)
 

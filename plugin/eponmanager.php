@@ -15,11 +15,11 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.2.0');
+define('EPON_MANAGER_VERSION', '1.2.1');
 define('EPON_DB_VERSION', 1);
 define('EPON_PLUGIN_DIR', __DIR__);
 define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
-define('EPON_UPDATE_URL', 'https://api.github.com/repos/' . EPON_GITHUB_REPO . '/tags');
+define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/plugin/eponmanager.php');
 
 
 // ============================================================================
@@ -460,7 +460,8 @@ function epon_fetch_url(string $url, int $timeout = 8): array
         if (is_string($body) && $body !== '' && $code >= 200 && $code < 300) {
             return ['ok' => true, 'body' => $body, 'error' => null];
         }
-        return ['ok' => false, 'body' => '', 'error' => $err !== '' ? $err : "HTTP {$code}"];
+        $msg = $err !== '' ? $err : ($code === 403 ? 'GitHub rate limit or access denied (HTTP 403)' : "HTTP {$code}");
+        return ['ok' => false, 'body' => '', 'error' => $msg];
     }
 
     $ctx = stream_context_create(['http' => [
@@ -487,12 +488,16 @@ function epon_check_update(bool $force = false): array
     if ($force || $checkedAt === 0 || ($now - $checkedAt) >= 21600) {
         $res = epon_fetch_url(EPON_UPDATE_URL, $force ? 8 : 3);
         if ($res['ok']) {
-            $json = json_decode($res['body'], true);
-            if (is_array($json) && isset($json[0]['name']) && is_string($json[0]['name'])) {
-                $latest = ltrim(trim($json[0]['name']), 'vV');
+            if (preg_match("/define\(\s*'EPON_MANAGER_VERSION'\s*,\s*'([^']+)'\s*\)/", $res['body'], $m) === 1) {
+                $latest = ltrim(trim($m[1]), 'vV');
             } else {
-                $ok = false;
-                $error = 'No release tags found';
+                $json = json_decode($res['body'], true);
+                if (is_array($json) && isset($json[0]['name']) && is_string($json[0]['name'])) {
+                    $latest = ltrim(trim($json[0]['name']), 'vV');
+                } else {
+                    $ok = false;
+                    $error = 'Could not read remote version';
+                }
             }
         } else {
             $ok = false;
@@ -715,7 +720,7 @@ final class EponTelnetTransport implements EponTransport
         }
         stream_set_blocking($sock, true);
 
-        fwrite($sock, $cmd . "\n");
+        fwrite($sock, $cmd . "\r\n");
         return $this->reader->readUntilPrompt(fn (): ?string => $this->readChunk($sock), $this->timeoutSec);
     }
 
@@ -750,18 +755,26 @@ final class EponTelnetTransport implements EponTransport
 
         stream_set_timeout($sock, 2);
         $this->waitFor($sock, '/(Username|User\s*Name|Login|User)\s*:\s*$/i');
-        fwrite($sock, $this->username . "\n");
+        fwrite($sock, $this->username . "\r\n");
 
         $this->waitFor($sock, '/Password\s*:\s*$/i');
-        fwrite($sock, $this->password . "\n");
+        fwrite($sock, $this->password . "\r\n");
 
-        $afterLogin = $this->waitFor($sock, '/[>#]\s*$/');
+        try {
+            $afterLogin = $this->waitFor($sock, '/[>#]\s*$/');
+        } catch (RuntimeException $e) {
+            throw new RuntimeException('Login failed (check username/password): ' . $e->getMessage());
+        }
         if (str_ends_with(trim($afterLogin), '>')) {
-            fwrite($sock, "enable\n");
+            fwrite($sock, "enable\r\n");
             $en = $this->waitFor($sock, '/(Password:|#)\s*$/i');
             if (stripos($en, 'Password:') !== false) {
-                fwrite($sock, ($this->enablePassword ?? '') . "\n");
-                $this->waitFor($sock, '/#\s*$/');
+                fwrite($sock, ($this->enablePassword ?? '') . "\r\n");
+                try {
+                    $this->waitFor($sock, '/#\s*$/');
+                } catch (RuntimeException $e) {
+                    throw new RuntimeException('Enable password failed (check Enable Password in OLT settings): ' . $e->getMessage());
+                }
             }
         }
 

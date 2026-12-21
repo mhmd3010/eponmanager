@@ -2,6 +2,13 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.2.1] - 2026-12-21
+
+### Fixed
+- Moved `eponmanager.php` and `ui/` inside `plugin/` so PHPNuxBill Legacy's Plugin Manager installs the plugin properly instead of silently skipping files.
+- Switched **Check for Updates** from the rate-limited GitHub REST API (`api.github.com/tags`, which returned `HTTP 403`) to `raw.githubusercontent.com/mhmd3010/eponmanager/master/plugin/eponmanager.php`, and added a clearer HTTP 403 message.
+- Telnet login and commands now send `\r\n` line endings (CR+LF), and error messages clearly say whether the **login password** or **enable password** failed.
+
 ## [1.2.0] - 2026-12-21
 
 ### Changed
