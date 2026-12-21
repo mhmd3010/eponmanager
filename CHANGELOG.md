@@ -13,7 +13,7 @@ Simple notes on what changed in each version of **EPONManager**.
 ### Changed
 - Simplified the **ONUs** table: separated **ONU ID** and **Description** columns, removed the **Rx Signal** column (plain colored text on ONU Detail only), and removed status dots.
 - Renamed **Ack** to **Resolve** on **Alerts** so open alerts resolve in one click.
-- Compacted the Dashboard stats cards, hid the OLT `host:port` subline on Dashboard, removed **FW** from the `Model` column, and renamed **Manage OLTs** to **OLTs** (no icon).
+- Compacted the Dashboard stats cards, hid the OLT `host:port` subline on Dashboard, removed **FW** from the `Model` column, removed the **Model hint** field from the Add/Edit OLT form (model is auto-detected from the OLT), and renamed **Manage OLTs** to **OLTs** (no icon).
 
 ### Fixed
 - Fixed OLT model detection by entering `configure terminal` before `show version` in `identify()` and matching more VSOL model labels (works on both **Test** and **Sync Now**).

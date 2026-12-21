@@ -34,8 +34,7 @@
                                         data-name="{$o.name|escape}"
                                         data-host="{$o.host|escape}"
                                         data-port="{$o.port}"
-                                        data-username="{$o.username|escape}"
-                                        data-model="{$o.model|default:''|escape}">
+                                        data-username="{$o.username|escape}">
                                         {Lang::T('Edit')}
                                     </button>
                                     <form method="post" action="{$_url}plugin/eponmanager_olts" style="display:inline">
@@ -100,10 +99,6 @@
                         <input id="olt-enable" type="password" name="enable_password" class="form-control" autocomplete="new-password">
                         <p class="help-block epon-help" id="olt-enable-hint" style="display:none">{Lang::T('Leave blank to keep the current enable password.')}</p>
                     </div>
-                    <div class="form-group">
-                        <label for="olt-model">{Lang::T('Model hint (optional)')}</label>
-                        <input id="olt-model" type="text" name="model" class="form-control" placeholder="V1601E04-DP or V1600D">
-                    </div>
                 </div>
                 <div class="box-footer">
                     <button type="submit" class="btn btn-success btn-block" id="olt-submit-btn">{Lang::T('Save OLT')}</button>
@@ -132,7 +127,6 @@
     var userInput = document.getElementById('olt-user');
     var passInput = document.getElementById('olt-pass');
     var enableInput = document.getElementById('olt-enable');
-    var modelInput = document.getElementById('olt-model');
     var passHint = document.getElementById('olt-pass-hint');
     var enableHint = document.getElementById('olt-enable-hint');
     var submitBtn = document.getElementById('olt-submit-btn');
@@ -161,7 +155,6 @@
             hostInput.value = btn.getAttribute('data-host') || '';
             portInput.value = btn.getAttribute('data-port') || '23';
             userInput.value = btn.getAttribute('data-username') || '';
-            modelInput.value = btn.getAttribute('data-model') || '';
             passInput.value = '';
             enableInput.value = '';
             passInput.required = false;

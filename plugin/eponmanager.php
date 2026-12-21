@@ -2300,7 +2300,6 @@ function eponmanager_olts(): void
             $username = trim((string) ($_POST['username'] ?? ''));
             $password = (string) ($_POST['password'] ?? '');
             $enablePass = (string) ($_POST['enable_password'] ?? '');
-            $model = trim((string) ($_POST['model'] ?? ''));
 
             if ($name === '' || $host === '' || $username === '') {
                 r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Name, host, and username are required.'));
@@ -2309,11 +2308,11 @@ function eponmanager_olts(): void
 
             if ($id > 0) {
                 if ($password !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, password_enc=?, model=? WHERE id=?')
-                        ->execute([$name, $host, $port, $username, epon_encrypt($password), $model !== '' ? $model : null, $id]);
+                    $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, password_enc=? WHERE id=?')
+                        ->execute([$name, $host, $port, $username, epon_encrypt($password), $id]);
                 } else {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, model=? WHERE id=?')
-                        ->execute([$name, $host, $port, $username, $model !== '' ? $model : null, $id]);
+                    $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=? WHERE id=?')
+                        ->execute([$name, $host, $port, $username, $id]);
                 }
                 if ($enablePass !== '') {
                     $pdo->prepare('UPDATE tbl_epon_olts SET enable_enc=? WHERE id=?')
@@ -2327,8 +2326,8 @@ function eponmanager_olts(): void
                 r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Password is required for a new OLT.'));
                 exit;
             }
-            $pdo->prepare('INSERT INTO tbl_epon_olts (name, host, port, transport, username, password_enc, enable_enc, model) VALUES (?, ?, ?, "telnet", ?, ?, ?, ?)')
-                ->execute([$name, $host, $port, $username, epon_encrypt($password), $enablePass !== '' ? epon_encrypt($enablePass) : null, $model !== '' ? $model : null]);
+            $pdo->prepare('INSERT INTO tbl_epon_olts (name, host, port, transport, username, password_enc, enable_enc) VALUES (?, ?, ?, "telnet", ?, ?, ?)')
+                ->execute([$name, $host, $port, $username, epon_encrypt($password), $enablePass !== '' ? epon_encrypt($enablePass) : null]);
             r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT added.'));
             exit;
         }
