@@ -2,6 +2,16 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.5.3] - 2026-12-22
+
+### Changed
+- Made **PON** rows inside the **OLT Info** modal full-width with port description and total count.
+- Rewrote [README.md](README.md) in short, simple words.
+
+### Fixed
+- Fixed MAC search stripping non-hex characters (so queries like `cc2d21kd` no longer match `cc2d21d` as a MAC).
+- Fixed right-side squeezing on the **OLT Info** and **Port Details** modals on mobile.
+
 ## [1.5.2] - 2026-12-22
 
 ### Added

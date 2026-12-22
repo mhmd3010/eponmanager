@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.5.2');
+define('EPON_MANAGER_VERSION', '1.5.3');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -566,6 +566,13 @@ function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $p
     $prevStates = is_array($allStates[$oltKey] ?? null) ? $allStates[$oltKey] : [];
     $newStates = $prevStates;
 
+    $rawDescs = (string) ($config['epon_port_descs'] ?? '');
+    $allDescs = $rawDescs !== '' ? json_decode($rawDescs, true) : [];
+    if (!is_array($allDescs)) {
+        $allDescs = [];
+    }
+    $oltDescs = is_array($allDescs[$oltKey] ?? null) ? $allDescs[$oltKey] : [];
+
     $insStmt = $pdo->prepare(
         'INSERT INTO tbl_epon_events (ts, type, severity, olt_id, pon, onu_id, group_key, message)
          VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
@@ -580,6 +587,9 @@ function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $p
         $curr = strtolower((string) ($p['state'] ?? '')) === 'up' ? 'up' : 'down';
         $prev = $prevStates[$port] ?? null;
         $newStates[$port] = $curr;
+        if (isset($p['description']) && trim((string) $p['description']) !== '') {
+            $oltDescs[$port] = trim((string) $p['description']);
+        }
 
         $pon = isset($p['pon']) && is_numeric($p['pon']) ? (int) $p['pon'] : null;
         $key = "olt:{$oltId}:port:{$port}:down";
@@ -602,6 +612,12 @@ function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $p
     if (is_string($encoded)) {
         epon_set_config('epon_port_states', $encoded);
         $config['epon_port_states'] = $encoded;
+    }
+    $allDescs[$oltKey] = $oltDescs;
+    $encodedDescs = json_encode($allDescs);
+    if (is_string($encodedDescs)) {
+        epon_set_config('epon_port_descs', $encodedDescs);
+        $config['epon_port_descs'] = $encodedDescs;
     }
 }
 
@@ -2617,7 +2633,7 @@ function eponmanager(): void
 
 function eponmanager_olts(): void
 {
-    global $ui;
+    global $ui, $config;
     epon_boot_ui(Lang::T('OLT Devices'), 'olts', true);
     $pdo = ORM::get_db();
 
@@ -2660,10 +2676,13 @@ function eponmanager_olts(): void
                      ORDER BY pon ASC"
                 );
                 $ponStmt->execute([$id]);
+                $descMap = json_decode((string) ($config['epon_port_descs'] ?? ''), true);
+                $oltDescs = is_array($descMap[(string) $id] ?? null) ? $descMap[(string) $id] : [];
                 $pons = array_map(static fn (array $r): array => [
                     'pon' => (int) $r['pon'],
                     'online' => (int) $r['online_count'],
                     'offline' => (int) $r['offline_count'],
+                    'description' => (string) ($oltDescs['epon0/' . (int) $r['pon']] ?? ''),
                 ], $ponStmt->fetchAll(PDO::FETCH_ASSOC));
                 echo json_encode(['ok' => true, 'name' => $olt['name'], 'olt_id' => $id, 'info' => $info, 'pons' => $pons]);
             } catch (Throwable $e) {
@@ -2856,7 +2875,7 @@ function eponmanager_onus(): void
             echo json_encode(['ok' => true, 'items' => []]);
             exit;
         }
-        $macNorm = epon_normalize_mac($q);
+        $macNorm = preg_match('/^[0-9a-fA-F:.\-\s]+$/', $q) === 1 ? epon_normalize_mac($q) : '';
         $likeDesc = '%' . $q . '%';
         if ($macNorm !== '' && strlen($macNorm) >= 2 && ctype_xdigit($macNorm)) {
             $likeMac = '%' . $macNorm . '%';
@@ -2905,7 +2924,7 @@ function eponmanager_onus(): void
     $oltFilter = (int) ($_GET['olt_id'] ?? 0);
     $ponFilter = (int) ($_GET['pon'] ?? 0);
     $statusFilter = (string) ($_GET['status'] ?? '');
-    $macNorm = epon_normalize_mac($q);
+    $macNorm = preg_match('/^[0-9a-fA-F:.\-\s]+$/', $q) === 1 ? epon_normalize_mac($q) : '';
 
     $where = ['o.missing_since IS NULL'];
     $params = [];

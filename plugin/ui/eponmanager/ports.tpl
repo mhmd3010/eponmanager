@@ -110,7 +110,7 @@
 </div>
 
 <div class="modal fade" id="epon-port-modal" tabindex="-1" role="dialog" aria-labelledby="epon-port-modal-title">
-    <div class="modal-dialog modal-sm" role="document" style="width:100%; max-width:460px;">
+    <div class="modal-dialog" role="document" style="max-width:460px; width:auto; margin:16px auto;">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>

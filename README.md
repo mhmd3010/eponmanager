@@ -6,85 +6,40 @@
 
 <h1 align="center">EPONManager</h1>
 
-<p align="center">
-  <strong>EPON OLT &amp; ONU Management Plugin for PHPNuxBill</strong>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP Version">
-  <img src="https://img.shields.io/badge/PHPNuxBill-2025.4%2B-3B82F6?style=flat-square" alt="PHPNuxBill">
-  <img src="https://img.shields.io/badge/Database-MariaDB%20%7C%20MySQL-4479A1?style=flat-square&logo=mariadb&logoColor=white" alt="Database">
-  <img src="https://img.shields.io/badge/License-MIT-FF6655?style=flat-square" alt="License">
-</p>
+<p align="center">EPON OLT &amp; ONU management plugin for PHPNuxBill Legacy.</p>
 
 ---
 
-Manage your EPON OLTs and ONUs right inside PHPNuxBill. Search customers by MAC, check live optical power, change VLANs safely, reboot ONUs, and get alerted when links go down — no extra packages or external servers needed.
+## Features
 
----
+- **Dashboard:** ONU totals, OLT status, critical alerts, and **Info** modal with per-PON counts.
+- **Instant Search:** Search button on every page for ONU MAC, router MAC, or description.
+- **ONU Detail:** Live optical signal, VLAN, connected devices (MAC + VLAN), edit description, change VLAN (with typed confirmation), clear MAC, and reboot ONU.
+- **Ports:** Live inline-SVG faceplate for PON and uplink/SFP ports with detail modal and refresh.
+- **VLANs:** Pull VLANs directly from the OLT (`show vlan`).
+- **Alerts & Telegram:** Transition-based offline/online alerts for OLTs and ports with Telegram notifications via PHPNuxBill.
 
-## What It Does
+## Install
 
-- **Dashboard:** See total, online, and offline ONUs, OLT health, open alerts, and run a manual **Sync Now** anytime.
-- **Fast ONU Search & Live View:** Find ONUs by ONU MAC, connected router MAC, or description (`aabb`, `aa:bb:cc`, etc.). Open any ONU to refresh live Rx/Tx power, temperature, voltage, bias, distance, and learned MACs.
-- **Quick Support Actions:** Change VLAN / ISP profile (checks the OLT after saving and rolls back if it doesn't match), edit descriptions, clear learned MACs, and reboot ONUs — every change is logged.
-- **OLT & VLAN Profiles:** Add OLTs with encrypted Telnet passwords, test connections live, and set up reusable VLAN profiles (`tag` / `transparent`).
-- **Alerts:** Flags offline ONUs, weak Rx signal, grouped PON outages (3-minute window), and unreachable OLTs, with acknowledge support.
-- **Safe Syncing:** Read-only command allowlist for all sync/live reads, non-blocking per-OLT lock so overlapping syncs skip cleanly, and automatic abort if ONU count suddenly drops over 50%.
-- **Theme-Friendly UI:** Uses PHPNuxBill's own AdminLTE / Bootstrap 3 components so it blends into your theme and survives core updates.
+Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** (or upload the ZIP).
 
----
-
-## Requirements
-
-- PHP 8.2+ with `pdo` and `pdo_mysql` (`ext-sodium` recommended for encryption)
-- MariaDB / MySQL (uses your existing PHPNuxBill database)
-- PHPNuxBill (2025.4+)
-- EPON OLTs over Telnet (tested with VSOL V1601E / V1600D style CLI)
-
----
-
-## Installation
-
-Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** — or upload the repo ZIP.
-
-Files live inside `plugin/` (`plugin/eponmanager.php` + `plugin/ui/eponmanager/*.tpl`) so PHPNuxBill Legacy's Plugin Manager copies them straight into `system/plugin/`. For manual install:
+Manual install:
 
 ```bash
 cp -r plugin/* /path/to/phpnuxbill/system/plugin/
 ```
 
-Database tables are created automatically the first time you open the plugin.
+Tables are created automatically when you open the plugin.
 
-### Scheduled Sync (every 5 minutes)
+## Cron (every 5 minutes)
 
-You can copy the exact cron command for your install from **EPON Manager → Settings**. Example:
+Copy the command from **EPON Manager → Settings**:
 
 ```cron
 */5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager.php --cron >> /var/log/epon_sync.log 2>&1
 ```
 
----
-
-## Roles
-
-| Role | Access |
-| :--- | :--- |
-| `SuperAdmin`, `Admin` | Everything: OLTs, VLAN profiles, Settings, Logs, plus all support actions |
-| `Support` | Dashboard, ONU search, live detail, Alerts, VLAN change, description edit, clear MAC, reboot |
-| `Report` | Read-only view of Dashboard, ONUs, and Alerts |
-
----
-
-## Updates & Notes
-
-- Admins can check for new releases from **Settings** (version is tracked in `eponmanager.php`).
-- No Composer dependencies — Telnet runs over native PHP `fsockopen()`.
-- Development commits live on `dev`; releases are tagged and merged to `master`.
-
----
-
 ## Support
 
-[![Telegram](https://img.shields.io/badge/Telegram-Mahmud-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
-[![GitHub](https://img.shields.io/badge/GitHub-mhmd3010-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mhmd3010)
+- [Telegram](https://t.me/mhmd_3010)
+- [GitHub](https://github.com/mhmd3010/eponmanager)

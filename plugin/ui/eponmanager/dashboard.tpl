@@ -145,7 +145,7 @@
 
 {if $epon_is_admin}
 <div class="modal fade" id="epon-olt-info-modal" tabindex="-1" role="dialog" aria-labelledby="epon-olt-info-title">
-    <div class="modal-dialog modal-sm" role="document" style="width:100%; max-width:440px;">
+    <div class="modal-dialog" role="document" style="max-width:440px; width:auto; margin:16px auto;">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
@@ -208,12 +208,14 @@
                     if (pons.length) {
                         var cards = pons.map(function (p) {
                             var url = '{$_url}plugin/eponmanager_onus&olt_id=' + encodeURIComponent(res.olt_id) + '&pon=' + encodeURIComponent(p.pon);
-                            return '<a href="' + url + '" class="btn btn-default btn-sm" style="flex:1 1 92px; min-width:92px; text-align:center; padding:6px 8px;">' +
-                                '<div class="epon-num" style="font-weight:700; font-size:12px; margin-bottom:2px">PON ' + esc(p.pon) + '</div>' +
-                                '<div class="epon-num" style="font-size:11px"><span class="text-green"><strong>' + esc(p.online) + '</strong></span> / <span class="text-red"><strong>' + esc(p.offline) + '</strong></span></div>' +
+                            var desc = p.description ? ' <span class="text-muted" style="font-weight:400">' + esc(p.description) + '</span>' : '';
+                            var total = (Number(p.online) || 0) + (Number(p.offline) || 0);
+                            return '<a href="' + url + '" class="btn btn-default btn-sm" style="display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; padding:7px 10px;">' +
+                                '<span class="epon-num" style="font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis;">PON ' + esc(p.pon) + desc + '</span>' +
+                                '<span class="epon-num" style="white-space:nowrap; margin-left:8px"><span class="text-green"><strong>' + esc(p.online) + '</strong></span> / <span class="text-red"><strong>' + esc(p.offline) + '</strong></span> <small class="text-muted">(' + total + ')</small></span>' +
                                 '</a>';
                         }).join('');
-                        ponHtml = '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">' + cards + '</div>';
+                        ponHtml = '<div style="display:flex; flex-direction:column; gap:6px; margin-top:12px;">' + cards + '</div>';
                     }
                     body.innerHTML =
                         '<table class="table table-condensed" style="margin:0">' +
