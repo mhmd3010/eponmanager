@@ -1,6 +1,46 @@
 {include file="sections/header.tpl"}
 {include file=$epon_nav_tpl}
 
+{if $sys_info}
+<div class="box box-info">
+    <div class="box-header with-border">
+        <h3 class="box-title">{Lang::T('System Info')} — {$sys_info_olt|escape}</h3>
+        <div class="box-tools pull-right">
+            <a href="{$_url}plugin/eponmanager_olts" class="btn btn-xs btn-default">{Lang::T('Close')}</a>
+        </div>
+    </div>
+    <div class="box-body">
+        <div class="row">
+            <div class="col-sm-6">
+                <dl class="epon-dl">
+                    <dt>{Lang::T('Model')}</dt><dd>{$sys_info.model|default:'—'|escape}</dd>
+                    <dt>{Lang::T('Serial Number')}</dt><dd class="epon-mono">{$sys_info.serial|default:'—'|escape}</dd>
+                    <dt>{Lang::T('HW Version')}</dt><dd class="epon-num">{$sys_info.hw_version|default:'—'|escape}</dd>
+                    <dt>{Lang::T('SW Version')}</dt><dd class="epon-num">{$sys_info.sw_version|default:'—'|escape}</dd>
+                </dl>
+            </div>
+            <div class="col-sm-6">
+                <dl class="epon-dl">
+                    <dt>{Lang::T('Uptime')}</dt><dd class="epon-num">{$sys_info.uptime|default:'—'|escape}</dd>
+                    <dt>{Lang::T('Memory')}</dt>
+                    <dd class="epon-num">
+                        {if $sys_info.mem_usage_pct !== null}
+                            <strong>{$sys_info.mem_usage_pct}%</strong>
+                            {if $sys_info.mem_used_mb !== null && $sys_info.mem_total_mb !== null}
+                                <span class="text-muted">({$sys_info.mem_used_mb} / {$sys_info.mem_total_mb} MB)</span>
+                            {/if}
+                            <div class="progress progress-xs" style="margin:6px 0 0">
+                                <div class="progress-bar {if $sys_info.mem_usage_pct >= 85}progress-bar-danger{elseif $sys_info.mem_usage_pct >= 70}progress-bar-warning{else}progress-bar-success{/if}" style="width: {$sys_info.mem_usage_pct}%"></div>
+                            </div>
+                        {else}—{/if}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+{/if}
+
 <div class="row">
     <div class="col-md-8">
         <div class="box box-primary">
@@ -28,6 +68,12 @@
                                     {else}<span class="label label-default">Unknown</span>{/if}
                                 </td>
                                 <td class="text-right" style="white-space:nowrap">
+                                    <form method="post" action="{$_url}plugin/eponmanager_olts" style="display:inline">
+                                        <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                                        <input type="hidden" name="action" value="info">
+                                        <input type="hidden" name="id" value="{$o.id}">
+                                        <button type="submit" class="btn btn-xs btn-primary">{Lang::T('Info')}</button>
+                                    </form>
                                     <button type="button"
                                         class="btn btn-xs btn-info epon-edit-olt"
                                         data-id="{$o.id}"

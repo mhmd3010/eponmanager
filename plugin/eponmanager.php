@@ -554,6 +554,27 @@ function epon_verify_csrf(string $token): bool
     return $token !== '' && isset($_SESSION['epon_csrf']) && hash_equals((string) $_SESSION['epon_csrf'], $token);
 }
 
+function epon_notify_telegram(string $message): void
+{
+    global $config;
+    $bot = trim((string) ($config['telegram_bot'] ?? ''));
+    $chatId = trim((string) ($config['telegram_target_id'] ?? ''));
+    if ($bot === '' || $chatId === '') {
+        return;
+    }
+    try {
+        if (class_exists('Message') && method_exists('Message', 'sendTelegram')) {
+            Message::sendTelegram($message, $chatId);
+            return;
+        }
+        // Fallback for standalone CLI --cron where Message class isn't loaded.
+        $url = 'https://api.telegram.org/bot' . $bot . '/sendMessage?chat_id=' . urlencode($chatId) . '&text=' . urlencode($message);
+        epon_fetch_url($url, 5);
+    } catch (Throwable) {
+        // Never fail sync because Telegram notification failed.
+    }
+}
+
 function epon_toast_text(string $msg): string
 {
     $clean = preg_replace('/[\r\n\t]+/', ' ', $msg) ?? $msg;
@@ -1714,7 +1735,13 @@ final class EponAlertsEngine
         $stmt->execute([$oltId]);
         $runs = $stmt->fetchAll(PDO::FETCH_COLUMN);
         if (count($runs) >= 2 && (int) $runs[0] === 0 && (int) $runs[1] === 0) {
-            $this->openOnce($nowStr, 'olt_unreachable', 'critical', $oltId, null, null, $key, "OLT #{$oltId} unreachable (2 failed syncs)");
+            if (!$this->hasOpenGroup($key)) {
+                $this->createEvent($nowStr, 'olt_unreachable', 'critical', $oltId, null, null, $key, 'OLT is Offline');
+                $nameStmt = $this->pdo->prepare('SELECT name FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+                $nameStmt->execute([$oltId]);
+                $oltName = (string) ($nameStmt->fetchColumn() ?: "OLT #{$oltId}");
+                epon_notify_telegram("{$oltName}: OLT is Offline");
+            }
         }
     }
 
@@ -2383,9 +2410,39 @@ function eponmanager_olts(): void
     epon_boot_ui(Lang::T('OLT Devices'), 'olts', true);
     $pdo = ORM::get_db();
 
+    $sysInfo = null;
+    $sysInfoOlt = null;
+
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         epon_require_post_csrf(epon_url('plugin/eponmanager_olts'));
         $action = (string) ($_POST['action'] ?? '');
+
+        if ($action === 'info') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($olt)) {
+                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('OLT not found.'));
+                exit;
+            }
+            try {
+                $sysInfo = epon_with_lock($id, static function () use ($olt): array {
+                    $driver = epon_driver_for_olt($olt, true);
+                    try {
+                        return $driver->fetchSystemInfo();
+                    } finally {
+                        $driver->close();
+                    }
+                });
+                $sysInfoOlt = $olt['name'];
+                $pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version), status = "ok" WHERE id = ?')
+                    ->execute([$sysInfo['model'] ?? '', $sysInfo['sw_version'] ?? '', $id]);
+            } catch (Throwable $e) {
+                r2(U . 'plugin/eponmanager_olts', 'e', epon_toast_text('Failed to read OLT info: ' . $e->getMessage()));
+                exit;
+            }
+        }
 
         if ($action === 'sync_vlans') {
             $oltId = (int) ($_POST['olt_id'] ?? 0);
@@ -2524,6 +2581,8 @@ function eponmanager_olts(): void
          FROM tbl_epon_olts ORDER BY id ASC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
     )->fetchAll(PDO::FETCH_ASSOC);
     $ui->assign('olts', $olts);
+    $ui->assign('sys_info', $sysInfo);
+    $ui->assign('sys_info_olt', $sysInfoOlt);
     epon_assign_pagination('plugin/eponmanager_olts', $pg, count($olts));
     epon_render('olts.tpl');
 }
