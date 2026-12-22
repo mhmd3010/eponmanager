@@ -2,6 +2,18 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.5.0] - 2026-12-22
+
+### Changed
+- Removed the **ONUs** tab from the nav bar and added an **ONUs** button after **Info** on each Dashboard OLT row.
+- Added relative **Last Sync** time (`Xs ago`) on the Dashboard OLT table and removed the duplicate **OLT Sync Status** table from **Settings**.
+- **Alerts** nav badge now counts only **Critical** open alerts.
+- Changing an ONU's VLAN now opens PHPNuxBill's **SweetAlert2** confirmation requiring you to type the target VLAN ID (or `transparent`).
+- Removed the circle icon from the **Online / Offline** badge and removed `(click Refresh)` text on **ONU Detail**.
+
+### Fixed
+- Preserved saved `vendor`, `model`, `hw_ver`, `sw_ver`, `description`, and `type` in `tbl_epon_onus` during sync (`COALESCE`) so offline ONUs keep displaying their hardware info from the DB.
+
 ## [1.4.2] - 2026-12-22
 
 ### Added

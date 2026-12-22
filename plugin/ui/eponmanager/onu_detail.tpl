@@ -31,9 +31,9 @@
                     <dt>{Lang::T('Status')}</dt>
                     <dd>
                         {if $onu.status eq 'online'}
-                            <span class="label label-success"><i class="fa fa-circle" aria-hidden="true"></i> Online</span>
+                            <span class="label label-success">Online</span>
                         {else}
-                            <span class="label label-danger"><i class="fa fa-circle-o" aria-hidden="true"></i> Offline</span>
+                            <span class="label label-danger">Offline</span>
                         {/if}
                     </dd>
                     <dt>{Lang::T('ONU MAC')}</dt><dd class="epon-mono">{$onu.mac|escape}</dd>
@@ -50,7 +50,7 @@
                         {elseif $onu.vlan_mode eq 'tag'}
                             <span class="label label-primary">{if $vlan_name}{$vlan_name|escape} {/if}{$onu.pvid} Pri {$onu.pri|default:0} Tag</span>
                         {else}
-                            <span class="text-muted">— ({Lang::T('click Refresh')})</span>
+                            <span class="text-muted">—</span>
                         {/if}
                     </dd>
                 </dl>
@@ -135,7 +135,7 @@
         <div class="box box-warning">
             <div class="box-header with-border"><h3 class="box-title">{Lang::T('Support Actions')}</h3></div>
             <div class="box-body">
-                <form method="post" action="{$_url}plugin/eponmanager_onu" style="margin-block-end:16px">
+                <form method="post" action="{$_url}plugin/eponmanager_onu" id="epon-vlan-form" style="margin-block-end:16px">
                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                     <input type="hidden" name="id" value="{$onu.id}">
                     <input type="hidden" name="action" value="change_vlan">
@@ -144,13 +144,13 @@
                         <select id="epon-isp" name="isp_id" class="form-control" required>
                             <option value="">{Lang::T('Select VLAN…')}</option>
                             {foreach $isps as $isp}
-                                <option value="{$isp.id}">
+                                <option value="{$isp.id}" data-mode="{$isp.mode|escape}" data-vlan="{$isp.vlan_id|default:''|escape}">
                                     {$isp.name|escape} ({if $isp.mode eq 'transparent'}Transparent{else}Tag {$isp.vlan_id} Pri {$isp.pri}{/if})
                                 </option>
                             {/foreach}
                         </select>
                         <span class="input-group-btn">
-                            <button type="submit" class="btn btn-warning" onclick="return confirm('Apply VLAN change and save config to OLT?');">
+                            <button type="submit" class="btn btn-warning">
                                 {Lang::T('Apply')}
                             </button>
                         </span>
@@ -198,6 +198,54 @@
         </div>
     </div>
 </div>
+
+{literal}
+<script>
+(function () {
+    var form = document.getElementById('epon-vlan-form');
+    var select = document.getElementById('epon-isp');
+    if (!form || !select) return;
+    var confirmed = false;
+    form.addEventListener('submit', function (e) {
+        if (confirmed) return;
+        var opt = select.options[select.selectedIndex];
+        if (!opt || !opt.value) return;
+        e.preventDefault();
+        var mode = opt.getAttribute('data-mode') || 'tag';
+        var vlan = opt.getAttribute('data-vlan') || '';
+        var expected = mode === 'transparent' ? 'transparent' : vlan;
+        if (typeof Swal === 'undefined' || !Swal.fire) {
+            var typed = window.prompt('Type "' + expected + '" to confirm VLAN change:');
+            if (typed !== null && typed.trim().toLowerCase() === expected.toLowerCase()) {
+                confirmed = true;
+                form.submit();
+            }
+            return;
+        }
+        Swal.fire({
+            title: 'Confirm VLAN Change',
+            text: 'Type ' + expected + ' to apply this VLAN.',
+            input: 'text',
+            inputPlaceholder: expected,
+            showCancelButton: true,
+            confirmButtonText: 'Apply',
+            preConfirm: function (val) {
+                if (!val || val.trim().toLowerCase() !== expected.toLowerCase()) {
+                    Swal.showValidationMessage('Please type ' + expected + ' to confirm.');
+                    return false;
+                }
+                return true;
+            }
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                confirmed = true;
+                form.submit();
+            }
+        });
+    });
+})();
+</script>
+{/literal}
 
 </div>
 {include file="sections/footer.tpl"}

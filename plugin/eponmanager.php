@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.4.2');
+define('EPON_MANAGER_VERSION', '1.5.0');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -655,7 +655,7 @@ function epon_open_alerts_count(): int
         return $count;
     }
     try {
-        $count = (int) ORM::get_db()->query('SELECT COUNT(*) FROM tbl_epon_events WHERE resolved_at IS NULL')->fetchColumn();
+        $count = (int) ORM::get_db()->query("SELECT COUNT(*) FROM tbl_epon_events WHERE resolved_at IS NULL AND severity = 'critical'")->fetchColumn();
     } catch (Throwable) {
         $count = 0;
     }
@@ -2137,7 +2137,7 @@ final class EponSyncWorker
                 mac = ?, mac_norm = ?, connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?, status = ?,
                 distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END, uptime_sec = ?,
                 last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
-                vendor = ?, model = ?, hw_ver = ?, sw_ver = ?, description = ?, type = ?,
+                vendor = COALESCE(?, vendor), model = COALESCE(?, model), hw_ver = COALESCE(?, hw_ver), sw_ver = COALESCE(?, sw_ver), description = COALESCE(?, description), type = COALESCE(?, type),
                 rx_dbm = CASE WHEN ? = "online" THEN COALESCE(?, rx_dbm) ELSE ? END,
                 tx_dbm = CASE WHEN ? = "online" THEN COALESCE(?, tx_dbm) ELSE ? END,
                 temp_c = CASE WHEN ? = "online" THEN COALESCE(?, temp_c) ELSE ? END,
@@ -2595,6 +2595,11 @@ function eponmanager(): void
          GROUP BY l.id
          ORDER BY l.id ASC"
     )->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($olts as &$oltRow) {
+        $oltRow['last_sync_ago'] = epon_time_ago($oltRow['last_sync_at'] ?? null);
+    }
+    unset($oltRow);
 
     $recentEvents = $pdo->query(
         "SELECT e.*, l.name AS olt_name

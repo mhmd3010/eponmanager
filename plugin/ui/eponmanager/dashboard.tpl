@@ -83,12 +83,15 @@
                             <span class="label label-success">{$olt.onu_online|default:0}</span>
                             <span class="label label-danger">{$olt.onu_offline|default:0}</span>
                         </td>
-                        <td class="epon-num">{$olt.last_sync_at|default:'Never'}</td>
+                        <td class="epon-num">{$olt.last_sync_ago}{if $olt.last_sync_at} <small class="text-muted">({$olt.last_sync_at})</small>{/if}</td>
                         {if $epon_is_admin}
                             <td class="text-right" style="white-space:nowrap">
                                 <button type="button" class="btn btn-xs btn-default epon-olt-info-btn" data-id="{$olt.id}" data-name="{$olt.name|escape}">
                                     {Lang::T('Info')}
                                 </button>
+                                <a href="{$_url}plugin/eponmanager_onus&olt_id={$olt.id}" class="btn btn-xs btn-default">
+                                    {Lang::T('ONUs')}
+                                </a>
                                 <form method="post" action="{$_url}plugin/eponmanager_sync" style="display:inline">
                                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                                     <input type="hidden" name="olt_id" value="{$olt.id}">

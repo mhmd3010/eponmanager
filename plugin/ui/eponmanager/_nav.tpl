@@ -415,9 +415,6 @@
             <a href="{$_url}plugin/eponmanager" class="btn btn-sm {if $epon_tab eq 'dashboard'}btn-primary{else}btn-default{/if}">
                 <i class="fa fa-dashboard" aria-hidden="true"></i> {Lang::T('Dashboard')}
             </a>
-            <a href="{$_url}plugin/eponmanager_onus" class="btn btn-sm {if $epon_tab eq 'onus'}btn-primary{else}btn-default{/if}">
-                <i class="fa fa-search" aria-hidden="true"></i> {Lang::T('ONUs')}
-            </a>
             <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-sm {if $epon_tab eq 'alerts'}btn-primary{else}btn-default{/if}">
                 <i class="fa fa-bell" aria-hidden="true"></i> {Lang::T('Alerts')}
                 {if $epon_open_alerts > 0}
