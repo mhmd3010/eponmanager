@@ -193,6 +193,18 @@
                         memHtml = '<strong>' + esc(d.mem_usage_pct) + '%</strong>' + extra +
                             '<div class="progress progress-xs" style="margin:6px 0 0"><div class="progress-bar ' + cls + '" style="width:' + Number(d.mem_usage_pct) + '%"></div></div>';
                     }
+                    var ponHtml = '';
+                    var pons = Array.isArray(res.pons) ? res.pons : [];
+                    if (pons.length) {
+                        var cards = pons.map(function (p) {
+                            var url = '{$_url}plugin/eponmanager_onus&olt_id=' + encodeURIComponent(res.olt_id) + '&pon=' + encodeURIComponent(p.pon);
+                            return '<a href="' + url + '" class="btn btn-default btn-sm" style="flex:1 1 92px; min-width:92px; text-align:center; padding:6px 8px;">' +
+                                '<div class="epon-num" style="font-weight:700; font-size:12px; margin-bottom:2px">PON ' + esc(p.pon) + '</div>' +
+                                '<div class="epon-num" style="font-size:11px"><span class="text-green"><strong>' + esc(p.online) + '</strong></span> / <span class="text-red"><strong>' + esc(p.offline) + '</strong></span></div>' +
+                                '</a>';
+                        }).join('');
+                        ponHtml = '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:12px;">' + cards + '</div>';
+                    }
                     body.innerHTML =
                         '<table class="table table-condensed" style="margin:0">' +
                         '<tbody>' +
@@ -202,7 +214,7 @@
                         '<tr><th>SW Version</th><td class="epon-num">' + esc(d.sw_version) + '</td></tr>' +
                         '<tr><th>Uptime</th><td class="epon-num">' + esc(d.uptime) + '</td></tr>' +
                         '<tr><th>Memory</th><td class="epon-num">' + memHtml + '</td></tr>' +
-                        '</tbody></table>';
+                        '</tbody></table>' + ponHtml;
                 })
                 .catch(function () {
                     body.innerHTML = '<div class="alert alert-danger" style="margin:0">Request failed.</div>';

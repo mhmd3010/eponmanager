@@ -118,6 +118,9 @@
             </div>
             <div class="modal-body" id="epon-port-modal-body"></div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-primary epon-btn-icon" id="epon-port-refresh-btn">
+                    <i class="fa fa-refresh" aria-hidden="true"></i>{Lang::T('Refresh')}
+                </button>
                 <button type="button" class="btn btn-sm btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
             </div>
         </div>
@@ -127,40 +130,83 @@
 {literal}
 <script>
 (function () {
+    var portsJsonUrl = '{/literal}{$_url}{literal}plugin/eponmanager_ports&format=json';
+    var refreshBtn = document.getElementById('epon-port-refresh-btn');
+    var currentOltId = document.getElementById('ports-olt-select') ? document.getElementById('ports-olt-select').value : '';
+    var currentPortName = '';
+    var currentBtnEl = null;
+
     function esc(v) {
         return String(v == null || v === '' ? '—' : v)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+
+    function renderPortModal(p) {
+        var isUp = String(p.state || '').toLowerCase() === 'up';
+        var title = document.getElementById('epon-port-modal-title');
+        var body = document.getElementById('epon-port-modal-body');
+        title.textContent = p.port || 'Port';
+        var tagged = Array.isArray(p.tagged_vlans) && p.tagged_vlans.length ? p.tagged_vlans.join(', ') : '—';
+        var untagged = Array.isArray(p.untagged_vlans) && p.untagged_vlans.length ? p.untagged_vlans.join(', ') : '—';
+        body.innerHTML =
+            '<table class="table table-condensed" style="margin:0"><tbody>' +
+            '<tr><th style="width:140px; border-top:0">Type</th><td style="border-top:0">' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</td></tr>' +
+            '<tr><th>Status</th><td><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></td></tr>' +
+            '<tr><th>Description</th><td>' + esc(p.description) + '</td></tr>' +
+            '<tr><th>Media</th><td>' + esc(p.media) + '</td></tr>' +
+            '<tr><th>Speed / Duplex</th><td class="epon-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</td></tr>' +
+            '<tr><th>Link Type</th><td>' + esc(p.link_type) + '</td></tr>' +
+            '<tr><th>PVID</th><td class="epon-num">' + esc(p.pvid) + '</td></tr>' +
+            '<tr><th>Tagged VLANs</th><td class="epon-num">' + esc(tagged) + '</td></tr>' +
+            '<tr><th>Untagged VLANs</th><td class="epon-num">' + esc(untagged) + '</td></tr>' +
+            '<tr><th>Live Rx / Tx</th><td class="epon-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</td></tr>' +
+            '<tr><th>Total Rx / Tx</th><td class="epon-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</td></tr>' +
+            '<tr><th>Errors (In/Out/CRC)</th><td class="epon-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</td></tr>' +
+            '</tbody></table>';
+    }
+
     document.querySelectorAll('.epon-fp-port[data-port]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var p = {};
             try { p = JSON.parse(btn.getAttribute('data-port') || '{}'); } catch (e) {}
-            var isUp = String(p.state || '').toLowerCase() === 'up';
-            var title = document.getElementById('epon-port-modal-title');
-            var body = document.getElementById('epon-port-modal-body');
-            title.textContent = p.port || 'Port';
-            var tagged = Array.isArray(p.tagged_vlans) && p.tagged_vlans.length ? p.tagged_vlans.join(', ') : '—';
-            var untagged = Array.isArray(p.untagged_vlans) && p.untagged_vlans.length ? p.untagged_vlans.join(', ') : '—';
-            body.innerHTML =
-                '<table class="table table-condensed" style="margin:0"><tbody>' +
-                '<tr><th style="width:140px; border-top:0">Type</th><td style="border-top:0">' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</td></tr>' +
-                '<tr><th>Status</th><td><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></td></tr>' +
-                '<tr><th>Description</th><td>' + esc(p.description) + '</td></tr>' +
-                '<tr><th>Media</th><td>' + esc(p.media) + '</td></tr>' +
-                '<tr><th>Speed / Duplex</th><td class="epon-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</td></tr>' +
-                '<tr><th>Link Type</th><td>' + esc(p.link_type) + '</td></tr>' +
-                '<tr><th>PVID</th><td class="epon-num">' + esc(p.pvid) + '</td></tr>' +
-                '<tr><th>Tagged VLANs</th><td class="epon-num">' + esc(tagged) + '</td></tr>' +
-                '<tr><th>Untagged VLANs</th><td class="epon-num">' + esc(untagged) + '</td></tr>' +
-                '<tr><th>Live Rx / Tx</th><td class="epon-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</td></tr>' +
-                '<tr><th>Total Rx / Tx</th><td class="epon-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</td></tr>' +
-                '<tr><th>Errors (In/Out/CRC)</th><td class="epon-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</td></tr>' +
-                '</tbody></table>';
+            currentPortName = p.port || '';
+            currentBtnEl = btn;
+            renderPortModal(p);
             if (window.jQuery && jQuery.fn.modal) {
                 jQuery('#epon-port-modal').modal('show');
             }
         });
     });
+
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', function () {
+            if (!currentOltId || !currentPortName) return;
+            refreshBtn.disabled = true;
+            var oldHtml = refreshBtn.innerHTML;
+            refreshBtn.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i>';
+            fetch(portsJsonUrl + '&olt_id=' + encodeURIComponent(currentOltId) + '&port=' + encodeURIComponent(currentPortName))
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.ok && res.port) {
+                        renderPortModal(res.port);
+                        if (currentBtnEl) {
+                            currentBtnEl.setAttribute('data-port', JSON.stringify(res.port));
+                        }
+                    } else {
+                        var body = document.getElementById('epon-port-modal-body');
+                        body.innerHTML = '<div class="alert alert-danger" style="margin:0">' + esc((res && res.error) || 'Failed to refresh port.') + '</div>';
+                    }
+                })
+                .catch(function () {
+                    var body = document.getElementById('epon-port-modal-body');
+                    body.innerHTML = '<div class="alert alert-danger" style="margin:0">Request failed.</div>';
+                })
+                .finally(function () {
+                    refreshBtn.disabled = false;
+                    refreshBtn.innerHTML = oldHtml;
+                });
+        });
+    }
 })();
 </script>
 {/literal}

@@ -420,12 +420,84 @@
                 </a>
             {/if}
         </div>
+        <div class="epon-nav-meta">
+            <button type="button" class="btn btn-sm btn-default epon-btn-icon" id="epon-global-search-btn" data-toggle="modal" data-target="#epon-search-modal">
+                <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
+            </button>
+        </div>
     </nav>
+
+    <div class="modal fade" id="epon-search-modal" tabindex="-1" role="dialog" aria-labelledby="epon-search-modal-title">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="epon-search-modal-title">{Lang::T('Search ONU')}</h4>
+                </div>
+                <div class="modal-body">
+                    <label for="epon-live-q" class="sr-only">{Lang::T('MAC or Description')}</label>
+                    <input id="epon-live-q" type="text" class="form-control epon-mono" placeholder="ONU MAC, router MAC, or description (min 2 chars)" autocomplete="off">
+                    <div id="epon-live-results" style="margin-top:10px; max-height:340px; overflow-y:auto; overscroll-behavior:contain;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div id="epon-live-status" class="sr-only" role="status" aria-live="polite"></div>
 
     <script>
     (function () {
+        var searchUrl = '{$_url}plugin/eponmanager_onus&format=json&q=';
+        var input = document.getElementById('epon-live-q');
+        var box = document.getElementById('epon-live-results');
+        var timer = null;
+        function esc(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        if (window.jQuery) {
+            jQuery('#epon-search-modal').on('shown.bs.modal', function () {
+                if (input) input.focus();
+            });
+        }
+        if (input && box) {
+            input.addEventListener('input', function () {
+                clearTimeout(timer);
+                var q = input.value.trim();
+                if (q.length < 2) {
+                    box.innerHTML = '';
+                    return;
+                }
+                timer = setTimeout(function () {
+                    box.innerHTML = '<p class="text-muted text-center" style="margin:8px 0"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i></p>';
+                    fetch(searchUrl + encodeURIComponent(q))
+                        .then(function (r) { return r.json(); })
+                        .then(function (res) {
+                            var items = (res && Array.isArray(res.items)) ? res.items : [];
+                            if (!items.length) {
+                                box.innerHTML = '<p class="text-muted text-center" style="margin:8px 0">No matching ONUs.</p>';
+                                return;
+                            }
+                            var rows = items.map(function (it) {
+                                var cls = it.status === 'online' ? 'text-green' : 'text-red';
+                                var lbl = it.status === 'online' ? 'Online' : 'Offline';
+                                return '<tr>' +
+                                    '<td class="epon-num" style="white-space:nowrap"><strong>' + esc(it.olt_name) + '</strong> · ' + it.pon + ':' + it.onu_id + '</td>' +
+                                    '<td>' + esc(it.description || '—') + '</td>' +
+                                    '<td class="epon-mono">' + esc(it.mac) + '</td>' +
+                                    '<td><strong class="' + cls + '">' + lbl + '</strong></td>' +
+                                    '<td class="text-right"><a href="' + esc(it.url) + '" class="btn btn-xs btn-default">Details</a></td>' +
+                                    '</tr>';
+                            }).join('');
+                            box.innerHTML = '<div class="table-responsive"><table class="table table-condensed table-hover table-striped" style="margin:0"><tbody>' + rows + '</tbody></table></div>';
+                        })
+                        .catch(function () {
+                            box.innerHTML = '<p class="text-danger text-center" style="margin:8px 0">Search failed.</p>';
+                        });
+                }, 200);
+            });
+        }
+
         function injectEponFooter() {
             var footer = document.querySelector('.main-footer, .theme-footer, footer');
             if (!footer || document.getElementById('epon_footer_brand')) return;

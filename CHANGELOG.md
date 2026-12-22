@@ -2,6 +2,13 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.4.0] - 2026-12-22
+
+### Added
+- Added clickable **per-PON online/offline cards** inside the **OLT Info** modal linking straight to that OLT's PON on the **ONUs** page.
+- Added a global **Search** button and live search modal in the nav bar (shown on every page; queries after 2+ characters with contiguous MAC/connected-MAC/description matching).
+- Added a **Refresh** button inside the **Port Details** modal to re-fetch live data for just that port in place.
+
 ## [1.3.8] - 2026-12-22
 
 ### Added

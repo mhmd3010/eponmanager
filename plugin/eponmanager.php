@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.3.8');
+define('EPON_MANAGER_VERSION', '1.4.0');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -1437,6 +1437,33 @@ final class EponVsolDriver
         }
     }
 
+    /** @return ?array<string, mixed> */
+    public function fetchPort(string $port): ?array
+    {
+        if (preg_match('/^(epon|ge)0\/([1-8])$/i', $port, $m) !== 1) {
+            throw new InvalidArgumentException("Invalid port: {$port}");
+        }
+        $kind = strtolower($m[1]);
+        $num = (int) $m[2];
+        $cmd = $kind === 'pon' || $kind === 'epon'
+            ? sprintf('show interface epon 0/%d', $num)
+            : sprintf('show interface gigabitethernet 0/%d', $num);
+        $type = $kind === 'epon' ? 'pon' : 'uplink';
+
+        $this->transport->exec('terminal length 0');
+        $this->transport->exec('configure terminal');
+        try {
+            $raw = $this->transport->exec($cmd);
+            return $this->parser->parseInterfaceDetail($raw, "{$kind}0/{$num}", $type);
+        } finally {
+            try {
+                $this->transport->exec('exit');
+            } catch (Throwable) {
+                // Ignore cleanup error.
+            }
+        }
+    }
+
     /** @return list<array<string, mixed>> */
     public function fetchPorts(): array
     {
@@ -2618,7 +2645,22 @@ function eponmanager_olts(): void
                 });
                 $pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version), status = "ok" WHERE id = ?')
                     ->execute([$info['model'] ?? '', $info['sw_version'] ?? '', $id]);
-                echo json_encode(['ok' => true, 'name' => $olt['name'], 'info' => $info]);
+                $ponStmt = $pdo->prepare(
+                    "SELECT pon,
+                            SUM(CASE WHEN status = 'online' THEN 1 ELSE 0 END) AS online_count,
+                            SUM(CASE WHEN status = 'offline' THEN 1 ELSE 0 END) AS offline_count
+                     FROM tbl_epon_onus
+                     WHERE olt_id = ? AND missing_since IS NULL
+                     GROUP BY pon
+                     ORDER BY pon ASC"
+                );
+                $ponStmt->execute([$id]);
+                $pons = array_map(static fn (array $r): array => [
+                    'pon' => (int) $r['pon'],
+                    'online' => (int) $r['online_count'],
+                    'offline' => (int) $r['offline_count'],
+                ], $ponStmt->fetchAll(PDO::FETCH_ASSOC));
+                echo json_encode(['ok' => true, 'name' => $olt['name'], 'olt_id' => $id, 'info' => $info, 'pons' => $pons]);
             } catch (Throwable $e) {
                 http_response_code(500);
                 echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
@@ -2799,8 +2841,60 @@ function eponmanager_olts(): void
 function eponmanager_onus(): void
 {
     global $ui;
-    epon_boot_ui(Lang::T('ONU Search'), 'onus');
     $pdo = ORM::get_db();
+
+    if (($_GET['format'] ?? '') === 'json') {
+        epon_boot_ui(Lang::T('ONU Search'), 'onus');
+        header('Content-Type: application/json; charset=utf-8');
+        $q = trim((string) ($_GET['q'] ?? ''));
+        if (mb_strlen($q) < 2) {
+            echo json_encode(['ok' => true, 'items' => []]);
+            exit;
+        }
+        $macNorm = epon_normalize_mac($q);
+        $likeDesc = '%' . $q . '%';
+        if ($macNorm !== '' && strlen($macNorm) >= 2 && ctype_xdigit($macNorm)) {
+            $likeMac = '%' . $macNorm . '%';
+            $stmt = $pdo->prepare(
+                'SELECT o.id, l.name AS olt_name, o.pon, o.onu_id, o.description, o.mac, o.status, o.distance_m
+                 FROM tbl_epon_onus o
+                 JOIN tbl_epon_olts l ON l.id = o.olt_id
+                 WHERE o.missing_since IS NULL
+                   AND (o.mac_norm LIKE ? OR o.connected_macs_norm LIKE ? OR o.description LIKE ?)
+                 ORDER BY l.name ASC, o.pon ASC, o.onu_id ASC
+                 LIMIT 10'
+            );
+            $stmt->execute([$likeMac, $likeMac, $likeDesc]);
+        } else {
+            $stmt = $pdo->prepare(
+                'SELECT o.id, l.name AS olt_name, o.pon, o.onu_id, o.description, o.mac, o.status, o.distance_m
+                 FROM tbl_epon_onus o
+                 JOIN tbl_epon_olts l ON l.id = o.olt_id
+                 WHERE o.missing_since IS NULL AND o.description LIKE ?
+                 ORDER BY l.name ASC, o.pon ASC, o.onu_id ASC
+                 LIMIT 10'
+            );
+            $stmt->execute([$likeDesc]);
+        }
+        $items = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $items[] = [
+                'id' => (int) $r['id'],
+                'olt_name' => (string) $r['olt_name'],
+                'pon' => (int) $r['pon'],
+                'onu_id' => (int) $r['onu_id'],
+                'description' => (string) ($r['description'] ?? ''),
+                'mac' => (string) $r['mac'],
+                'status' => (string) $r['status'],
+                'distance_m' => (int) $r['distance_m'],
+                'url' => epon_url('plugin/eponmanager_onu', ['id' => (int) $r['id']]),
+            ];
+        }
+        echo json_encode(['ok' => true, 'items' => $items]);
+        exit;
+    }
+
+    epon_boot_ui(Lang::T('ONU Search'), 'onus');
 
     $q = trim((string) ($_GET['q'] ?? ''));
     $oltFilter = (int) ($_GET['olt_id'] ?? 0);
@@ -3373,6 +3467,36 @@ function eponmanager_ports(): void
             $selectedOlt = $o;
             break;
         }
+    }
+
+    if (($_GET['format'] ?? '') === 'json' && is_array($selectedOlt)) {
+        header('Content-Type: application/json; charset=utf-8');
+        $portName = trim((string) ($_GET['port'] ?? ''));
+        try {
+            $p = epon_with_lock($oltId, static function () use ($selectedOlt, $portName): ?array {
+                $driver = epon_driver_for_olt($selectedOlt, true);
+                try {
+                    return $driver->fetchPort($portName);
+                } finally {
+                    $driver->close();
+                }
+            });
+            if (!is_array($p)) {
+                http_response_code(404);
+                echo json_encode(['ok' => false, 'error' => 'Port not found.']);
+                exit;
+            }
+            $p['rx_rate'] = epon_format_rate($p['rx_bps'] ?? null);
+            $p['tx_rate'] = epon_format_rate($p['tx_bps'] ?? null);
+            $p['rx_total'] = epon_format_bytes($p['rx_bytes'] ?? null);
+            $p['tx_total'] = epon_format_bytes($p['tx_bytes'] ?? null);
+            $p['errors_total'] = (int) ($p['input_errors'] ?? 0) + (int) ($p['output_errors'] ?? 0) + (int) ($p['crc_errors'] ?? 0);
+            echo json_encode(['ok' => true, 'port' => $p]);
+        } catch (Throwable $e) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
     }
 
     if (is_array($selectedOlt)) {
