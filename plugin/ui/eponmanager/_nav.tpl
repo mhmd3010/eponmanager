@@ -89,6 +89,32 @@
     overscroll-behavior: contain;
 }
 
+.epon-wrap .epon-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.epon-wrap .epon-overlay.is-active {
+    display: flex;
+}
+
+.epon-wrap .epon-overlay-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #333333;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
 .epon-wrap .epon-dl {
     display: grid;
     grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
@@ -510,10 +536,51 @@
         </div>
     </div>
 
+    <div id="epon-overlay" class="epon-overlay" role="status" aria-live="polite" aria-hidden="true">
+        <div class="epon-overlay-box">
+            <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>{Lang::T('Processing…')}</span>
+        </div>
+    </div>
+
     <div id="epon-live-status" class="sr-only" role="status" aria-live="polite"></div>
 
     <script>
     (function () {
+        var overlay = document.getElementById('epon-overlay');
+        function showOverlay() {
+            if (!overlay) return;
+            overlay.classList.add('is-active');
+            overlay.setAttribute('aria-hidden', 'false');
+        }
+        function hideOverlay() {
+            if (!overlay) return;
+            overlay.classList.remove('is-active');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+        window.addEventListener('pageshow', hideOverlay);
+
+        var wrap = overlay ? overlay.closest('.epon-wrap') : null;
+        if (wrap) {
+            wrap.addEventListener('submit', function (e) {
+                var form = e.target;
+                if (!form || e.defaultPrevented) return;
+                if (form.target === '_blank') return;
+                // Delay 1 tick so inline onclick confirm()/Swal preventDefault cancels it cleanly.
+                setTimeout(function () {
+                    if (!e.defaultPrevented) showOverlay();
+                }, 0);
+            });
+            wrap.addEventListener('click', function (e) {
+                if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+                if (!a) return;
+                var href = a.getAttribute('href') || '';
+                if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+                if (a.target === '_blank' || a.hasAttribute('data-toggle') || a.hasAttribute('download')) return;
+                showOverlay();
+            });
+        }
         var searchUrl = '{$_url}plugin/eponmanager_onus&format=json&q=';
         var input = document.getElementById('epon-live-q');
         var box = document.getElementById('epon-live-results');

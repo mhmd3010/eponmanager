@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.2] - 2026-12-22
+
+### Added
+- Added a global **Processing…** overlay across all EPONManager pages during form submissions and page navigation (auto-clears on browser back/forward).
+
 ## [1.6.1] - 2026-12-22
 
 ### Added
