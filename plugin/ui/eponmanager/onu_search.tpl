@@ -41,14 +41,14 @@
             </select>
         </div>
         <div class="form-group epon-filter-action">
-            <button type="submit" class="btn btn-primary btn-block epon-btn-icon">
+            <button type="submit" class="btn btn-primary btn-sm epon-btn-icon">
                 <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
             </button>
         </div>
     </form>
 
     <div class="box-body table-responsive no-padding">
-        <table class="table table-hover table-striped epon-table">
+        <table class="table table-bordered table-hover table-striped table-condensed epon-table">
             <thead>
                 <tr>
                     <th>{Lang::T('ONU ID')}</th>
@@ -78,7 +78,7 @@
                         <td class="text-right epon-num">{$row.distance_m} m</td>
                         <td class="text-right epon-num text-muted">{$row.uptime_human}</td>
                         <td class="text-right epon-col-fit">
-                            <a href="{$_url}plugin/eponmanager_onu&id={$row.id}" class="btn btn-sm btn-default">{Lang::T('Details')}</a>
+                            <a href="{$_url}plugin/eponmanager_onu&id={$row.id}" class="btn btn-xs btn-default">{Lang::T('Details')}</a>
                         </td>
                     </tr>
                 {foreachelse}

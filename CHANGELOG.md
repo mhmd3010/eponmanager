@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.4] - 2026-12-22
+
+### Changed
+- Made the **ONUs** table compact (`table-bordered table-condensed`, tighter `6px 10px` cell padding, `btn-xs` **Details**) matching PHPNuxBill's **Activation History** table, and tightened the filter bar so **Search** stays on one row.
+
 ## [1.3.3] - 2026-12-22
 
 ### Changed

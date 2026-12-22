@@ -111,18 +111,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 12px;
-    padding: 16px;
+    gap: 8px;
+    padding: 12px 14px;
 }
 
 .epon-wrap .epon-filter-bar .epon-filter-q {
-    flex: 1 1 240px;
-    min-width: 0;
+    flex: 1 1 180px;
+    min-width: 140px;
 }
 
 .epon-wrap .epon-filter-bar .epon-filter-select {
-    flex: 0 1 160px;
-    min-width: 130px;
+    flex: 0 1 120px;
+    min-width: 100px;
 }
 
 .epon-wrap .epon-filter-bar .epon-filter-action {
@@ -138,16 +138,16 @@
 }
 
 .epon-wrap .epon-table > thead > tr > th {
-    padding: 10px 14px;
+    padding: 6px 10px;
     font-size: 0.78em;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
     white-space: nowrap;
     border-bottom-width: 1px;
 }
 
 .epon-wrap .epon-table > tbody > tr > td {
-    padding: 10px 14px;
+    padding: 6px 10px;
     vertical-align: middle;
     white-space: nowrap;
 }
