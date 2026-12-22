@@ -26,8 +26,8 @@
                 <tr>
                     <th>{Lang::T('Name')}</th>
                     <th>{Lang::T('OLT')}</th>
-                    <th>{Lang::T('Mode / VLAN')}</th>
-                    <th>{Lang::T('Enabled')}</th>
+                    <th>{Lang::T('VLAN ID')}</th>
+                    <th>{Lang::T('Mode')}</th>
                 </tr>
             </thead>
             <tbody>
@@ -35,17 +35,17 @@
                     <tr>
                         <td><strong>{$i.name|escape}</strong></td>
                         <td>{$i.olt_name|default:'All OLTs'|escape}</td>
-                        <td class="epon-num">
+                        <td class="epon-num">{$i.vlan_id|default:'—'}</td>
+                        <td>
                             {if $i.mode eq 'transparent'}
                                 <span class="label label-info">Transparent</span>
                             {else}
-                                <span class="label label-primary">Tag {$i.vlan_id} · Pri {$i.pri}</span>
+                                <span class="label label-primary">Tag</span>
                             {/if}
                         </td>
-                        <td>{if $i.enabled}<span class="label label-success">Yes</span>{else}<span class="label label-default">No</span>{/if}</td>
                     </tr>
                 {foreachelse}
-                    <tr><td colspan="4" class="text-center text-muted">{Lang::T('No VLAN profiles configured.')}</td></tr>
+                    <tr><td colspan="4" class="text-center text-muted">{Lang::T('No VLANs found.')}</td></tr>
                 {/foreach}
             </tbody>
         </table>

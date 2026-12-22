@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.5] - 2026-12-22
+
+### Changed
+- **VLANs** table now shows **Name**, **OLT**, **VLAN ID**, and **Mode** (removed **Enabled** column).
+
 ## [1.6.4] - 2026-12-22
 
 ### Fixed
