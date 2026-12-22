@@ -2,6 +2,19 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.2.4] - 2026-12-22
+
+### Added
+- Added an **Info** button on **OLTs** to view live System Info (model, serial number, HW/SW version, uptime, and memory usage %).
+- Sends a Telegram notification once when an OLT goes offline using PHPNuxBill's `Message::sendTelegram()` (with CLI `--cron` fallback).
+
+### Changed
+- Shortened the offline OLT alert message to **OLT is Offline**.
+- **Current VLAN** badge on ONU detail now shows `{vlan_name} {vlan_id} Pri {pri} {mode}` (e.g. `ISP-Main 400 Pri 1 Tag`).
+
+### Fixed
+- **Refresh** on an offline ONU now updates status to `offline`, resets uptime, keeps saved device info (`vendor`, `model`, `distance`, `last offline`), clears stale live optical and connected device readings, and shows an info notice instead of a failure error.
+
 ## [1.2.3] - 2026-12-22
 
 ### Added
