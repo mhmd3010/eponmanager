@@ -28,6 +28,76 @@
             </div>
         {/if}
     </div>
+    {if $ports}
+        <div class="epon-faceplate" role="region" aria-label="{Lang::T('OLT Port Faceplate')}">
+            <div class="epon-fp-brand">
+                <span class="epon-fp-name">{$selected_olt.name|escape}</span>
+                {if $selected_olt.model}<span class="epon-fp-model epon-mono">{$selected_olt.model|escape}</span>{/if}
+            </div>
+
+            {assign var=has_pon value=false}
+            {foreach $ports as $p}{if $p.type eq 'pon'}{assign var=has_pon value=true}{/if}{/foreach}
+            {if $has_pon}
+                <div class="epon-fp-group">
+                    <span class="epon-fp-label">{Lang::T('PON Ports')}</span>
+                    <div class="epon-fp-ports">
+                        {foreach $ports as $p}
+                            {if $p.type eq 'pon'}
+                                {assign var=is_up value=(strtolower($p.state) eq 'up')}
+                                <a href="#port-{$p.port|replace:'/':'-'}" class="epon-fp-port {if $is_up}is-up{else}is-down{/if}" data-port-target="port-{$p.port|replace:'/':'-'}" title="{$p.port|escape}: {if $is_up}Up{else}Down{/if}{if $p.description} — {$p.description|escape}{/if}" aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
+                                    <span class="epon-fp-led" aria-hidden="true"></span>
+                                    <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
+                                        <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="currentColor" stroke-width="1.4"/>
+                                        <rect x="5" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
+                                        <rect x="15" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
+                                        <rect x="8" y="3" width="12" height="2" rx="1" fill="{if $is_up}#3fb950{else}#6e7681{/if}"/>
+                                    </svg>
+                                    <span class="epon-fp-port-name epon-mono">{$p.port|escape}</span>
+                                </a>
+                            {/if}
+                        {/foreach}
+                    </div>
+                </div>
+            {/if}
+
+            {assign var=has_up value=false}
+            {foreach $ports as $p}{if $p.type neq 'pon'}{assign var=has_up value=true}{/if}{/foreach}
+            {if $has_up}
+                <div class="epon-fp-group">
+                    <span class="epon-fp-label">{Lang::T('Uplink Ports')}</span>
+                    <div class="epon-fp-ports">
+                        {foreach $ports as $p}
+                            {if $p.type neq 'pon'}
+                                {assign var=is_up value=(strtolower($p.state) eq 'up')}
+                                {assign var=is_sfp value=(stripos($p.media|default:'', 'sfp') !== false || stripos($p.media|default:'', 'fiber') !== false || stripos($p.media|default:'', 'combo') !== false)}
+                                <a href="#port-{$p.port|replace:'/':'-'}" class="epon-fp-port {if $is_up}is-up{else}is-down{/if}" data-port-target="port-{$p.port|replace:'/':'-'}" title="{$p.port|escape}: {if $is_up}Up{else}Down{/if}{if $p.speed} ({$p.speed|escape}){/if}{if $p.description} — {$p.description|escape}{/if}" aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
+                                    <span class="epon-fp-led" aria-hidden="true"></span>
+                                    {if $is_sfp}
+                                        <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
+                                            <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="currentColor" stroke-width="1.4"/>
+                                            <rect x="5" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
+                                            <rect x="15" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
+                                            <rect x="8" y="3" width="12" height="2" rx="1" fill="{if $is_up}#3fb950{else}#6e7681{/if}"/>
+                                        </svg>
+                                    {else}
+                                        <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
+                                            <path d="M4 3h20v13h-4v3H8v-3H4V3z" fill="#0d1117" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                                            <rect x="8" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
+                                            <rect x="11" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
+                                            <rect x="14" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
+                                            <rect x="17" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
+                                            <rect x="10" y="15" width="8" height="2.5" rx="0.5" fill="{if $is_up}#3fb950{else}#484f58{/if}"/>
+                                        </svg>
+                                    {/if}
+                                    <span class="epon-fp-port-name epon-mono">{$p.port|escape}</span>
+                                </a>
+                            {/if}
+                        {/foreach}
+                    </div>
+                </div>
+            {/if}
+        </div>
+    {/if}
     <div class="box-body table-responsive no-padding">
         <table class="table table-hover table-striped epon-table">
             <thead>
@@ -44,7 +114,7 @@
             </thead>
             <tbody>
                 {foreach $ports as $p}
-                    <tr>
+                    <tr id="port-{$p.port|replace:'/':'-'}">
                         <td class="epon-mono"><strong>{$p.port|escape}</strong></td>
                         <td>{if $p.type eq 'pon'}PON{else}Uplink{/if}</td>
                         <td>
@@ -67,6 +137,26 @@
         </table>
     </div>
 </div>
+
+{literal}
+<script>
+(function () {
+    document.querySelectorAll('.epon-fp-port[data-port-target]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            var id = el.getAttribute('data-port-target');
+            var row = id ? document.getElementById(id) : null;
+            if (!row) return;
+            e.preventDefault();
+            document.querySelectorAll('.epon-port-highlight').forEach(function (r) {
+                r.classList.remove('epon-port-highlight');
+            });
+            row.classList.add('epon-port-highlight');
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+    });
+})();
+</script>
+{/literal}
 
 </div>
 {include file="sections/footer.tpl"}

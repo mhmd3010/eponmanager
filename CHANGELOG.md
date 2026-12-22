@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.2] - 2026-12-22
+
+### Added
+- Added a responsive inline-SVG **OLT faceplate** on the **Ports** page with distinct **SFP/PON** and **RJ45 Ethernet** jacks, live glowing green/red LEDs, and click-to-highlight table rows.
+
 ## [1.3.1] - 2026-12-22
 
 ### Added
