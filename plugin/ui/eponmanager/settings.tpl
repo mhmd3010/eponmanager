@@ -53,9 +53,6 @@
                             </button>
                         </span>
                     </div>
-                    <p class="help-block text-muted epon-help">
-                        {Lang::T('Runs in read-only mode with per-OLT non-blocking locks (overlapping syncs are skipped) and aborts if ONU count drops by more than 50%.')}
-                    </p>
                 </div>
             </div>
             <div class="box-footer epon-actions">

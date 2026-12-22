@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.1] - 2026-12-22
+
+### Added
+- Added **`port_down`** alerts and one-time Telegram notifications (`{OLT}: Port {port} is Down`) checked during sync and **Ports** refresh (auto-resolves when the port comes back up).
+
+### Changed
+- Removed the helper description paragraph from the **Scheduled Sync** card in **Settings**.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

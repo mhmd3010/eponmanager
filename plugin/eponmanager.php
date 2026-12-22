@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.3.0');
+define('EPON_MANAGER_VERSION', '1.3.1');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -552,6 +552,37 @@ function epon_csrf_token(): string
 function epon_verify_csrf(string $token): bool
 {
     return $token !== '' && isset($_SESSION['epon_csrf']) && hash_equals((string) $_SESSION['epon_csrf'], $token);
+}
+
+function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $ports, string $nowStr): void
+{
+    $openStmt = $pdo->prepare('SELECT 1 FROM tbl_epon_events WHERE group_key = ? AND resolved_at IS NULL LIMIT 1');
+    $insStmt = $pdo->prepare(
+        'INSERT INTO tbl_epon_events (ts, type, severity, olt_id, pon, onu_id, group_key, message)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
+    );
+    $resStmt = $pdo->prepare('UPDATE tbl_epon_events SET resolved_at = ? WHERE group_key = ? AND resolved_at IS NULL');
+
+    foreach ($ports as $p) {
+        $port = (string) ($p['port'] ?? '');
+        if ($port === '') {
+            continue;
+        }
+        $isUp = strtolower((string) ($p['state'] ?? '')) === 'up';
+        $pon = isset($p['pon']) && is_numeric($p['pon']) ? (int) $p['pon'] : null;
+        $key = "olt:{$oltId}:port:{$port}:down";
+
+        $openStmt->execute([$key]);
+        $isOpen = $openStmt->fetchColumn() !== false;
+
+        if (!$isUp && !$isOpen) {
+            $msg = "Port {$port} is Down";
+            $insStmt->execute([$nowStr, 'port_down', 'critical', $oltId, $pon, $key, $msg]);
+            epon_notify_telegram("{$oltName}: {$msg}");
+        } elseif ($isUp && $isOpen) {
+            $resStmt->execute([$nowStr, $key]);
+        }
+    }
 }
 
 function epon_notify_telegram(string $message): void
@@ -1928,6 +1959,15 @@ final class EponSyncWorker
                     $finishedAt = ($now ?? new DateTimeImmutable())->format('Y-m-d H:i:s');
                     $this->applySnapshot($oltId, $snapshot, $finishedAt);
                     $this->refreshIdentity($oltId, $driver);
+                    try {
+                        $ports = $driver->fetchPorts();
+                        $nameStmt = $this->pdo->prepare('SELECT name FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+                        $nameStmt->execute([$oltId]);
+                        $oltName = (string) ($nameStmt->fetchColumn() ?: "OLT #{$oltId}");
+                        epon_check_ports_alerts($this->pdo, $oltId, $oltName, $ports, $finishedAt);
+                    } catch (Throwable) {
+                        // Port alert check must never fail ONU sync.
+                    }
                     $this->recordRun($oltId, $startedAt, $finishedAt, true, $count, null);
                     $alerts->evaluateAfterSync($oltId, true, $now);
 
@@ -3267,6 +3307,7 @@ function eponmanager_ports(): void
                     $driver->close();
                 }
             });
+            epon_check_ports_alerts($pdo, $oltId, (string) $selectedOlt['name'], $rawPorts, date('Y-m-d H:i:s'));
             foreach ($rawPorts as $p) {
                 $p['rx_rate'] = epon_format_rate($p['rx_bps'] ?? null);
                 $p['tx_rate'] = epon_format_rate($p['tx_bps'] ?? null);
