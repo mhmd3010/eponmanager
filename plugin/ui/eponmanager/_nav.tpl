@@ -465,6 +465,9 @@
             <a href="{$_url}plugin/eponmanager" class="btn btn-sm btn-primary{if $epon_tab eq 'dashboard'} active{/if}">
                 <i class="fa fa-dashboard" aria-hidden="true"></i> {Lang::T('Dashboard')}
             </a>
+            <button type="button" class="btn btn-sm btn-success epon-btn-icon" id="epon-global-search-btn" data-toggle="modal" data-target="#epon-search-modal">
+                <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
+            </button>
             <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-sm btn-danger{if $epon_tab eq 'alerts'} active{/if}">
                 <i class="fa fa-bell" aria-hidden="true"></i> {Lang::T('Alerts')}
                 {if $epon_open_alerts > 0}
@@ -488,11 +491,6 @@
                     <i class="fa fa-cog" aria-hidden="true"></i> {Lang::T('Settings')}
                 </a>
             {/if}
-        </div>
-        <div class="epon-nav-meta">
-            <button type="button" class="btn btn-sm btn-success epon-btn-icon" id="epon-global-search-btn" data-toggle="modal" data-target="#epon-search-modal">
-                <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
-            </button>
         </div>
     </nav>
 

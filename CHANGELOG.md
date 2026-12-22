@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.1] - 2026-12-22
+
+### Added
+- Added separate **Keep Logs** settings for **Audit Logs** and **Sync Logs** (`7`, `30`, `90`, `365` days, or `Forever`), auto-pruned during CLI `--cron`.
+
+### Changed
+- Moved the global **Search** button next to **Dashboard** in the nav bar.
+
 ## [1.6.0] - 2026-12-22
 
 ### Added

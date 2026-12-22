@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.6.0');
+define('EPON_MANAGER_VERSION', '1.6.1');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -3641,9 +3641,26 @@ function eponmanager_ports(): void
 
 function eponmanager_settings(): void
 {
-    global $ui;
+    global $ui, $config;
     epon_boot_ui(Lang::T('EPON Settings'), 'settings', true);
     $pdo = ORM::get_db();
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        epon_require_post_csrf(epon_url('plugin/eponmanager_settings'));
+        if (($_POST['action'] ?? '') === 'save_retention') {
+            $auditDays = max(0, min(365, (int) ($_POST['audit_keep_days'] ?? 30)));
+            $syncDays = max(0, min(365, (int) ($_POST['sync_keep_days'] ?? 30)));
+            epon_set_config('epon_audit_keep_days', (string) $auditDays);
+            epon_set_config('epon_sync_keep_days', (string) $syncDays);
+            $config['epon_audit_keep_days'] = (string) $auditDays;
+            $config['epon_sync_keep_days'] = (string) $syncDays;
+            r2(epon_url('plugin/eponmanager_settings'), 's', Lang::T('Saved.'));
+            exit;
+        }
+    }
+
+    $ui->assign('audit_keep_days', (int) ($config['epon_audit_keep_days'] ?? 30));
+    $ui->assign('sync_keep_days', (int) ($config['epon_sync_keep_days'] ?? 30));
 
     $olts = $pdo->query(
         'SELECT id, name, model, status, last_sync_at FROM tbl_epon_olts ORDER BY id ASC'
@@ -3776,5 +3793,18 @@ if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($arg
             $exitCode = 1;
         }
     }
+
+    // Auto-prune logs using Settings -> Keep Logs.
+    $auditDays = (int) ($config['epon_audit_keep_days'] ?? 30);
+    if ($auditDays > 0) {
+        $stmt = $pdo->prepare('DELETE FROM tbl_epon_audit_log WHERE ts < ?');
+        $stmt->execute([date('Y-m-d H:i:s', time() - ($auditDays * 86400))]);
+    }
+    $syncDays = (int) ($config['epon_sync_keep_days'] ?? 30);
+    if ($syncDays > 0) {
+        $stmt = $pdo->prepare('DELETE FROM tbl_epon_sync_runs WHERE started_at < ?');
+        $stmt->execute([date('Y-m-d H:i:s', time() - ($syncDays * 86400))]);
+    }
+
     exit($exitCode);
 }

@@ -68,6 +68,44 @@
     </div>
 </div>
 
+<div class="box box-default">
+    <div class="box-header with-border">
+        <h3 class="box-title">{Lang::T('Keep Logs')}</h3>
+    </div>
+    <form method="post" action="{$_url}plugin/eponmanager_settings">
+        <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+        <input type="hidden" name="action" value="save_retention">
+        <div class="box-body">
+            <div class="row">
+                <div class="col-sm-4 form-group">
+                    <label for="epon-audit-keep">{Lang::T('Audit Logs (days)')}</label>
+                    <select id="epon-audit-keep" name="audit_keep_days" class="form-control">
+                        <option value="7" {if $audit_keep_days eq 7}selected{/if}>7</option>
+                        <option value="30" {if $audit_keep_days eq 30}selected{/if}>30</option>
+                        <option value="90" {if $audit_keep_days eq 90}selected{/if}>90</option>
+                        <option value="365" {if $audit_keep_days eq 365}selected{/if}>365</option>
+                        <option value="0" {if $audit_keep_days eq 0}selected{/if}>{Lang::T('Forever')}</option>
+                    </select>
+                </div>
+                <div class="col-sm-4 form-group">
+                    <label for="epon-sync-keep">{Lang::T('Sync Logs (days)')}</label>
+                    <select id="epon-sync-keep" name="sync_keep_days" class="form-control">
+                        <option value="7" {if $sync_keep_days eq 7}selected{/if}>7</option>
+                        <option value="30" {if $sync_keep_days eq 30}selected{/if}>30</option>
+                        <option value="90" {if $sync_keep_days eq 90}selected{/if}>90</option>
+                        <option value="365" {if $sync_keep_days eq 365}selected{/if}>365</option>
+                        <option value="0" {if $sync_keep_days eq 0}selected{/if}>{Lang::T('Forever')}</option>
+                    </select>
+                </div>
+                <div class="col-sm-4 form-group">
+                    <label class="hidden-xs">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary btn-block">{Lang::T('Save')}</button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
 <script>
 (function () {
     var btn = document.getElementById('epon-copy-cron');
