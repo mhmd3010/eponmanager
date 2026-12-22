@@ -523,7 +523,7 @@
                                 return;
                             }
                             var rows = items.map(function (it) {
-                                return '<tr>' +
+                                return '<tr style="cursor:pointer" onclick="window.location=\'' + esc(it.url) + '\'">' +
                                     '<td class="epon-num" style="white-space:nowrap"><strong>' + esc(it.olt_name) + '</strong> · ' + it.pon + ':' + it.onu_id + '</td>' +
                                     '<td>' + esc(it.description || '—') + '</td>' +
                                     '<td class="epon-mono">' + esc(it.mac) + '</td>' +
