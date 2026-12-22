@@ -1,7 +1,12 @@
 {include file="sections/header.tpl"}
 {include file=$epon_nav_tpl}
 
-{if $live_error}
+{if $offline_notice}
+    <div class="alert alert-info" role="status">
+        <i class="fa fa-info-circle" aria-hidden="true"></i>
+        {$offline_notice|escape}
+    </div>
+{elseif $live_error}
     <div class="alert alert-warning" role="alert">
         <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
         {Lang::T('Live refresh failed:')} {$live_error|escape}
@@ -41,9 +46,9 @@
                     <dt>{Lang::T('Current VLAN')}</dt>
                     <dd class="epon-num">
                         {if $onu.vlan_mode eq 'transparent'}
-                            <span class="label label-info">Transparent</span>
+                            <span class="label label-info">{if $vlan_name}{$vlan_name|escape} {/if}Transparent</span>
                         {elseif $onu.vlan_mode eq 'tag'}
-                            <span class="label label-primary">Tag · PVID {$onu.pvid} (Pri {$onu.pri|default:0})</span>
+                            <span class="label label-primary">{if $vlan_name}{$vlan_name|escape} {/if}{$onu.pvid} Pri {$onu.pri|default:0} Tag</span>
                         {else}
                             <span class="text-muted">— ({Lang::T('click Refresh')})</span>
                         {/if}

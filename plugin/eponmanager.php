@@ -1344,7 +1344,7 @@ final class EponVsolDriver
         return $merged;
     }
 
-    /** @return array{rtt_tq: ?int, opm_diag: array<string, ?float>, vlan: array{mode: string, pvid: ?int, pri: ?int}, connected_macs: list<string>, connected_devices: list<array{mac: string, vlan: int}>, status_row: ?array<string, mixed>} */
+    /** @return array{offline: bool, rtt_tq: ?int, opm_diag: array<string, ?float>, vlan: ?array{mode: string, pvid: ?int, pri: ?int}, connected_macs: list<string>, connected_devices: list<array{mac: string, vlan: int}>, status_row: ?array<string, mixed>} */
     public function fetchOnuLive(int $pon, int $onu): array
     {
         $this->assertPonAndOnu($pon, $onu);
@@ -1359,6 +1359,16 @@ final class EponVsolDriver
         };
 
         $statusRow = null;
+        $emptyLive = static fn (?array $row): array => [
+            'offline' => true,
+            'rtt_tq' => null,
+            'opm_diag' => ['temp_c' => null, 'volt_v' => null, 'bias_ma' => null, 'tx_dbm' => null, 'rx_dbm' => null],
+            'vlan' => null,
+            'connected_macs' => [],
+            'connected_devices' => [],
+            'status_row' => $row,
+        ];
+
         try {
             $statusAllRaw = $this->transport->exec('show onu status all');
             try {
@@ -1366,6 +1376,10 @@ final class EponVsolDriver
                 $statusRow = $statusMap[sprintf('EPON0/%d:%d', $pon, $onu)] ?? null;
             } catch (Throwable) {
                 $statusRow = null;
+            }
+
+            if (is_array($statusRow) && ($statusRow['status'] ?? '') !== 'online') {
+                return $emptyLive($statusRow);
             }
 
             $this->transport->exec(sprintf('interface epon 0/%d', $pon));
@@ -1384,13 +1398,14 @@ final class EponVsolDriver
         try {
             $vlan = $this->parser->parseEthVlan($vlanRaw);
         } catch (RuntimeException) {
-            throw new RuntimeException('ONU did not respond to live query (offline or rebooting).');
+            return $emptyLive($statusRow);
         }
 
         $detailedMap = $this->parser->parseMacAddressTableDetailed($macRaw);
         $devices = $detailedMap[sprintf('EPON0/%d:%d', $pon, $onu)] ?? [];
         $macs = array_values(array_unique(array_column($devices, 'mac')));
         return [
+            'offline' => false,
             'rtt_tq' => $this->parser->parseRtt($rttRaw),
             'opm_diag' => $this->parser->parseLiveOpmDiag($opmRaw),
             'vlan' => $vlan,
@@ -2668,6 +2683,7 @@ function eponmanager_onu(): void
     }
 
     $liveError = null;
+    $offlineNotice = null;
     if (isset($_GET['refresh']) && $_GET['refresh'] === '1') {
         try {
             $live = epon_with_lock((int) $onu['olt_id'], static function () use ($onu): array {
@@ -2678,54 +2694,74 @@ function eponmanager_onu(): void
                     $driver->close();
                 }
             });
-            $opm = $live['opm_diag'];
-            $vlan = $live['vlan'];
             $statusRow = $live['status_row'] ?? null;
-            $conn = $live['connected_macs'];
-            $devices = $live['connected_devices'] ?? [];
-            $connStr = $conn !== [] ? implode(', ', $conn) : null;
-            $connNorm = $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null;
-            $devicesJson = $devices !== [] ? json_encode($devices) : null;
             $nowDt = date('Y-m-d H:i:s');
 
-            if (is_array($statusRow)) {
+            if (!empty($live['offline'])) {
+                $offlineNotice = 'ONU is offline — optical diagnostics and connected devices were cleared.';
+                $newDist = is_array($statusRow) ? (int) ($statusRow['distance_m'] ?? 0) : 0;
+                $lastReg = is_array($statusRow) && !empty($statusRow['last_reg_at']) ? str_replace('/', '-', (string) $statusRow['last_reg_at']) : $onu['last_reg_at'];
+                $lastDereg = is_array($statusRow) && !empty($statusRow['last_dereg_at']) ? str_replace('/', '-', (string) $statusRow['last_dereg_at']) : $onu['last_dereg_at'];
+                $lastReason = is_array($statusRow) && !empty($statusRow['last_dereg_reason']) ? epon_utf8((string) $statusRow['last_dereg_reason']) : $onu['last_dereg_reason'];
+
                 $pdo->prepare(
                     'UPDATE tbl_epon_onus SET
-                        status = ?, distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END,
-                        uptime_sec = ?, last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
-                        rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
-                        temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
-                        vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
-                        connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?,
+                        status = "offline",
+                        distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END,
+                        uptime_sec = 0, last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
+                        rx_dbm = NULL, tx_dbm = NULL, temp_c = NULL, volt_v = NULL, bias_ma = NULL,
+                        connected_macs = NULL, connected_macs_norm = NULL, connected_devices_json = NULL,
                         last_seen = ?
                      WHERE id = ?'
-                )->execute([
-                    epon_utf8_nn((string) $statusRow['status']),
-                    (int) $statusRow['distance_m'], (int) $statusRow['distance_m'],
-                    (int) $statusRow['uptime_sec'],
-                    !empty($statusRow['last_reg_at']) ? str_replace('/', '-', (string) $statusRow['last_reg_at']) : null,
-                    !empty($statusRow['last_dereg_at']) ? str_replace('/', '-', (string) $statusRow['last_dereg_at']) : null,
-                    epon_utf8($statusRow['last_dereg_reason'] ?? null),
-                    $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
-                    $vlan['mode'], $vlan['pvid'], $vlan['pri'], $nowDt,
-                    $connStr, $connNorm, $devicesJson,
-                    $nowDt, $id,
-                ]);
+                )->execute([$newDist, $newDist, $lastReg, $lastDereg, $lastReason, $nowDt, $id]);
             } else {
-                $pdo->prepare(
-                    'UPDATE tbl_epon_onus SET
-                        rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
-                        temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
-                        vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
-                        connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?,
-                        last_seen = ?
-                     WHERE id = ?'
-                )->execute([
-                    $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
-                    $vlan['mode'], $vlan['pvid'], $vlan['pri'], $nowDt,
-                    $connStr, $connNorm, $devicesJson,
-                    $nowDt, $id,
-                ]);
+                $opm = $live['opm_diag'];
+                $vlan = $live['vlan'];
+                $conn = $live['connected_macs'];
+                $devices = $live['connected_devices'] ?? [];
+                $connStr = $conn !== [] ? implode(', ', $conn) : null;
+                $connNorm = $conn !== [] ? implode(',', array_map('epon_normalize_mac', $conn)) : null;
+                $devicesJson = $devices !== [] ? json_encode($devices) : null;
+
+                if (is_array($statusRow)) {
+                    $pdo->prepare(
+                        'UPDATE tbl_epon_onus SET
+                            status = ?, distance_m = CASE WHEN ? > 0 THEN ? ELSE distance_m END,
+                            uptime_sec = ?, last_reg_at = ?, last_dereg_at = ?, last_dereg_reason = ?,
+                            rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
+                            temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
+                            vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
+                            connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?,
+                            last_seen = ?
+                         WHERE id = ?'
+                    )->execute([
+                        epon_utf8_nn((string) $statusRow['status']),
+                        (int) $statusRow['distance_m'], (int) $statusRow['distance_m'],
+                        (int) $statusRow['uptime_sec'],
+                        !empty($statusRow['last_reg_at']) ? str_replace('/', '-', (string) $statusRow['last_reg_at']) : null,
+                        !empty($statusRow['last_dereg_at']) ? str_replace('/', '-', (string) $statusRow['last_dereg_at']) : null,
+                        epon_utf8($statusRow['last_dereg_reason'] ?? null),
+                        $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
+                        $vlan['mode'], $vlan['pvid'], $vlan['pri'], $nowDt,
+                        $connStr, $connNorm, $devicesJson,
+                        $nowDt, $id,
+                    ]);
+                } else {
+                    $pdo->prepare(
+                        'UPDATE tbl_epon_onus SET
+                            rx_dbm = COALESCE(?, rx_dbm), tx_dbm = COALESCE(?, tx_dbm),
+                            temp_c = COALESCE(?, temp_c), volt_v = COALESCE(?, volt_v), bias_ma = COALESCE(?, bias_ma),
+                            vlan_mode = ?, pvid = ?, pri = ?, vlan_checked_at = ?,
+                            connected_macs = ?, connected_macs_norm = ?, connected_devices_json = ?,
+                            last_seen = ?
+                         WHERE id = ?'
+                    )->execute([
+                        $opm['rx_dbm'], $opm['tx_dbm'], $opm['temp_c'], $opm['volt_v'], $opm['bias_ma'],
+                        $vlan['mode'], $vlan['pvid'], $vlan['pri'], $nowDt,
+                        $connStr, $connNorm, $devicesJson,
+                        $nowDt, $id,
+                    ]);
+                }
             }
 
             $stmt->execute([$id]);
@@ -2742,6 +2778,23 @@ function eponmanager_onu(): void
     $ispStmt = $pdo->prepare('SELECT * FROM tbl_epon_isps WHERE enabled = 1 AND (olt_id IS NULL OR olt_id = ?) ORDER BY sort ASC, id ASC');
     $ispStmt->execute([(int) $onu['olt_id']]);
     $isps = $ispStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $vlanName = '';
+    if (($onu['vlan_mode'] ?? '') === 'tag' && $onu['pvid'] !== null) {
+        foreach ($isps as $ispRow) {
+            if (($ispRow['mode'] ?? '') === 'tag' && (int) ($ispRow['vlan_id'] ?? 0) === (int) $onu['pvid']) {
+                $vlanName = (string) $ispRow['name'];
+                break;
+            }
+        }
+    } elseif (($onu['vlan_mode'] ?? '') === 'transparent') {
+        foreach ($isps as $ispRow) {
+            if (($ispRow['mode'] ?? '') === 'transparent') {
+                $vlanName = (string) $ispRow['name'];
+                break;
+            }
+        }
+    }
 
     $auditStmt = $pdo->prepare('SELECT ts, username, action, result, error FROM tbl_epon_audit_log WHERE olt_id = ? AND pon = ? AND onu_id = ? ORDER BY id DESC LIMIT 10');
     $auditStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
@@ -2763,8 +2816,10 @@ function eponmanager_onu(): void
 
     $ui->assign('onu', $onu);
     $ui->assign('isps', $isps);
+    $ui->assign('vlan_name', $vlanName);
     $ui->assign('history', $history);
     $ui->assign('live_error', $liveError);
+    $ui->assign('offline_notice', $offlineNotice);
     $ui->assign('connected_devices', $connectedDevices);
     epon_render('onu_detail.tpl');
 }
