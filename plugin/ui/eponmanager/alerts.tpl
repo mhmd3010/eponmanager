@@ -10,7 +10,7 @@
                 {if $show_all}<input type="hidden" name="all" value="1">{/if}
                 <label for="alert-severity" class="sr-only">{Lang::T('Severity')}</label>
                 <select id="alert-severity" name="severity" class="form-control input-sm" onchange="this.form.submit()">
-                    <option value="">{Lang::T('All Severities')}</option>
+                    <option value="">{Lang::T('All')}</option>
                     <option value="critical" {if $severity_filter eq 'critical'}selected{/if}>{Lang::T('Critical')}</option>
                     <option value="warning" {if $severity_filter eq 'warning'}selected{/if}>{Lang::T('Warning')}</option>
                     <option value="info" {if $severity_filter eq 'info'}selected{/if}>{Lang::T('Info')}</option>

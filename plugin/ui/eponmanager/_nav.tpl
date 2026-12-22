@@ -376,19 +376,33 @@
     }
 
     .epon-wrap .btn {
-        min-height: 40px;
+        min-height: 30px;
+        padding: 4px 9px;
+        font-size: 12px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
     }
 
-    .epon-wrap .btn-xs {
-        min-height: 30px;
+    .epon-wrap .btn-xs,
+    .epon-wrap .box-tools .btn {
+        min-height: 26px;
+        padding: 2px 7px;
+    }
+
+    .epon-wrap .box-header > .box-tools {
+        position: static;
+        float: none !important;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
     }
 
     .epon-wrap .epon-nav {
-        gap: 6px;
+        gap: 8px;
     }
 
     .epon-wrap .epon-nav-tabs {
@@ -397,8 +411,19 @@
 
     .epon-wrap .epon-nav-meta {
         width: 100%;
-        justify-content: space-between;
         margin-inline-start: 0;
+    }
+
+    .epon-wrap .epon-nav-meta > .btn {
+        width: 100%;
+    }
+
+    #epon_footer_brand {
+        position: static !important;
+        transform: none !important;
+        display: block;
+        margin-top: 4px;
+        text-align: center;
     }
 }
 
@@ -412,35 +437,35 @@
 <div class="epon-wrap">
     <nav class="epon-nav" aria-label="{Lang::T('EPON Manager Navigation')}">
         <div class="epon-nav-tabs">
-            <a href="{$_url}plugin/eponmanager" class="btn btn-sm {if $epon_tab eq 'dashboard'}btn-primary{else}btn-default{/if}">
+            <a href="{$_url}plugin/eponmanager" class="btn btn-sm btn-primary{if $epon_tab eq 'dashboard'} active{/if}">
                 <i class="fa fa-dashboard" aria-hidden="true"></i> {Lang::T('Dashboard')}
             </a>
-            <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-sm {if $epon_tab eq 'alerts'}btn-primary{else}btn-default{/if}">
+            <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-sm btn-danger{if $epon_tab eq 'alerts'} active{/if}">
                 <i class="fa fa-bell" aria-hidden="true"></i> {Lang::T('Alerts')}
                 {if $epon_open_alerts > 0}
-                    <span class="badge bg-red epon-num">{$epon_open_alerts}</span>
+                    <span class="badge epon-num" style="background:#fff; color:#c9302c;">{$epon_open_alerts}</span>
                 {/if}
             </a>
             {if $epon_is_admin}
-                <a href="{$_url}plugin/eponmanager_olts" class="btn btn-sm {if $epon_tab eq 'olts'}btn-primary{else}btn-default{/if}">
+                <a href="{$_url}plugin/eponmanager_olts" class="btn btn-sm btn-info{if $epon_tab eq 'olts'} active{/if}">
                     <i class="fa fa-server" aria-hidden="true"></i> {Lang::T('OLTs')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_isps" class="btn btn-sm {if $epon_tab eq 'isps'}btn-primary{else}btn-default{/if}">
+                <a href="{$_url}plugin/eponmanager_isps" class="btn btn-sm btn-info{if $epon_tab eq 'isps'} active{/if}">
                     <i class="fa fa-tags" aria-hidden="true"></i> {Lang::T('VLANs')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_ports" class="btn btn-sm {if $epon_tab eq 'ports'}btn-primary{else}btn-default{/if}">
+                <a href="{$_url}plugin/eponmanager_ports" class="btn btn-sm btn-info{if $epon_tab eq 'ports'} active{/if}">
                     <i class="fa fa-plug" aria-hidden="true"></i> {Lang::T('Ports')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_logs" class="btn btn-sm {if $epon_tab eq 'logs'}btn-primary{else}btn-default{/if}">
+                <a href="{$_url}plugin/eponmanager_logs" class="btn btn-sm btn-info{if $epon_tab eq 'logs'} active{/if}">
                     <i class="fa fa-list-alt" aria-hidden="true"></i> {Lang::T('Logs')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_settings" class="btn btn-sm {if $epon_tab eq 'settings'}btn-primary{else}btn-default{/if}">
+                <a href="{$_url}plugin/eponmanager_settings" class="btn btn-sm btn-warning{if $epon_tab eq 'settings'} active{/if}">
                     <i class="fa fa-cog" aria-hidden="true"></i> {Lang::T('Settings')}
                 </a>
             {/if}
         </div>
         <div class="epon-nav-meta">
-            <button type="button" class="btn btn-sm btn-default epon-btn-icon" id="epon-global-search-btn" data-toggle="modal" data-target="#epon-search-modal">
+            <button type="button" class="btn btn-sm btn-success epon-btn-icon" id="epon-global-search-btn" data-toggle="modal" data-target="#epon-search-modal">
                 <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
             </button>
         </div>

@@ -2,6 +2,18 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.5.1] - 2026-12-22
+
+### Changed
+- Colored nav buttons using native Bootstrap 3 classes (`btn-primary`, `btn-danger`, `btn-info`, `btn-warning`, `btn-success`).
+- Made the global **Search** button full-width on mobile.
+- Renamed **All Severities** to **All** on the **Alerts** filter.
+- Removed the **OLT Connection Tips** callout from the **OLTs** page.
+
+### Fixed
+- Fixed mobile footer overlap (`#epon_footer_brand` now stacks cleanly below PHPNuxBill's footer on narrow screens).
+- Fixed mobile `.box-tools` overlapping `.box-title` on **Alerts**, **VLANs**, **Ports**, and **Logs**, and tightened header button height.
+
 ## [1.5.0] - 2026-12-22
 
 ### Changed
