@@ -1348,7 +1348,16 @@ final class EponVsolDriver
     public function fetchOnuLive(int $pon, int $onu): array
     {
         $this->assertPonAndOnu($pon, $onu);
+        $this->transport->exec('terminal length 0');
         $this->transport->exec('configure terminal');
+        $safeExit = function (): void {
+            try {
+                $this->transport->exec('exit');
+            } catch (Throwable) {
+                // Ignore cleanup failure so the original error is never masked.
+            }
+        };
+
         $statusRow = null;
         try {
             $statusAllRaw = $this->transport->exec('show onu status all');
@@ -1366,10 +1375,10 @@ final class EponVsolDriver
                 $vlanRaw = $this->transport->exec(sprintf('show onu %d ctc eth 1 vlan', $onu));
                 $macRaw = $this->transport->exec(sprintf('show onu %d mac-address-table', $onu));
             } finally {
-                $this->transport->exec('exit');
+                $safeExit();
             }
         } finally {
-            $this->transport->exec('exit');
+            $safeExit();
         }
 
         try {
