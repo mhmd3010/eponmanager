@@ -3,49 +3,75 @@
 
 <div class="box box-default">
     <div class="box-header with-border">
-        <h3 class="box-title">{if $view eq 'sync'}{Lang::T('Sync Runs')}{else}{Lang::T('Audit Log')}{/if}</h3>
-        <div class="box-tools pull-right">
-            <a href="{$_url}plugin/eponmanager_logs&view=audit" class="btn btn-xs {if $view eq 'audit'}btn-primary{else}btn-default{/if}">{Lang::T('Audit Log')}</a>
-            <a href="{$_url}plugin/eponmanager_logs&view=sync" class="btn btn-xs {if $view eq 'sync'}btn-primary{else}btn-default{/if}">{Lang::T('Sync Runs')}</a>
+        <h3 class="box-title">{if $view eq 'sync'}{Lang::T('Sync Logs')}{else}{Lang::T('Audit Logs')}{/if}</h3>
+        <div class="box-tools pull-right" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <a href="{$_url}plugin/eponmanager_logs&view=audit" class="btn btn-xs {if $view eq 'audit'}btn-primary{else}btn-default{/if}">{Lang::T('Audit')}</a>
+            <a href="{$_url}plugin/eponmanager_logs&view=sync" class="btn btn-xs {if $view eq 'sync'}btn-primary{else}btn-default{/if}">{Lang::T('Sync')}</a>
+            <form method="post" action="{$_url}plugin/eponmanager_logs&view={$view}" style="display:inline-flex; gap:4px; align-items:center;">
+                <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                <input type="hidden" name="view" value="{$view}">
+                <input type="hidden" name="action" value="prune">
+                <label for="epon-keep-days" class="sr-only">{Lang::T('Keep days')}</label>
+                <select id="epon-keep-days" name="keep_days" class="form-control input-sm" style="height:24px; padding:2px 6px; font-size:12px;">
+                    <option value="7">7d</option>
+                    <option value="30" selected>30d</option>
+                    <option value="90">90d</option>
+                    <option value="0">{Lang::T('All')}</option>
+                </select>
+                <button type="submit" class="btn btn-xs btn-danger" onclick="return confirm('Delete logs?');">{Lang::T('Delete')}</button>
+            </form>
         </div>
     </div>
     <div class="box-body table-responsive no-padding">
         {if $view eq 'sync'}
-            <table class="table table-hover table-striped">
-                <thead><tr><th>{Lang::T('Started')}</th><th>{Lang::T('OLT')}</th><th>{Lang::T('Result')}</th><th class="text-right">{Lang::T('ONUs')}</th><th>{Lang::T('Error')}</th></tr></thead>
+            <table class="table table-bordered table-hover table-striped table-condensed epon-table">
+                <thead>
+                    <tr>
+                        <th>{Lang::T('Date')}</th>
+                        <th>{Lang::T('Type')}</th>
+                        <th>{Lang::T('OLT')}</th>
+                        <th>{Lang::T('Description')}</th>
+                    </tr>
+                </thead>
                 <tbody>
                     {foreach $rows as $r}
                         <tr>
                             <td class="epon-num">{$r.started_at}</td>
+                            <td>{if $r.ok}<strong class="text-green">OK</strong>{else}<strong class="text-red">Error</strong>{/if}</td>
                             <td>{$r.olt_name|default:'—'|escape}</td>
-                            <td>{if $r.ok}<span class="label label-success">OK</span>{else}<span class="label label-danger">Failed</span>{/if}</td>
-                            <td class="text-right epon-num">{$r.rows}</td>
-                            <td>{$r.error|default:'—'|escape}</td>
+                            <td>{if $r.ok}{$r.rows} ONUs{else}{$r.error|default:'Failed'|escape}{/if}</td>
                         </tr>
                     {foreachelse}
-                        <tr><td colspan="5" class="text-center text-muted">{Lang::T('No sync runs recorded.')}</td></tr>
+                        <tr><td colspan="4" class="text-center text-muted">{Lang::T('No logs found.')}</td></tr>
                     {/foreach}
                 </tbody>
             </table>
         {else}
-            <table class="table table-hover table-striped">
-                <thead><tr><th>{Lang::T('Time')}</th><th>{Lang::T('User')}</th><th>{Lang::T('Target')}</th><th>{Lang::T('Action')}</th><th>{Lang::T('Result')}</th><th>{Lang::T('Details')}</th></tr></thead>
+            <table class="table table-bordered table-hover table-striped table-condensed epon-table">
+                <thead>
+                    <tr>
+                        <th>{Lang::T('Date')}</th>
+                        <th>{Lang::T('User')}</th>
+                        <th>{Lang::T('OLT / ONU')}</th>
+                        <th>{Lang::T('Description')}</th>
+                        <th>{Lang::T('Result')}</th>
+                    </tr>
+                </thead>
                 <tbody>
                     {foreach $rows as $a}
                         <tr>
-                            <td class="epon-num" style="white-space:nowrap">{$a.ts}</td>
-                            <td>{$a.username|escape}<br><small class="text-muted epon-num">{$a.ip|escape}</small></td>
-                            <td class="epon-num">{$a.olt_name|default:'—'|escape}<br><small>PON {$a.pon}:{$a.onu_id}</small></td>
-                            <td><code>{$a.action|escape}</code></td>
-                            <td>{if $a.result eq 'ok'}<span class="label label-success">OK</span>{else}<span class="label label-danger">Failed</span>{/if}</td>
+                            <td class="epon-num">{$a.ts}</td>
+                            <td>{$a.username|escape}</td>
+                            <td class="epon-num">{$a.olt_name|default:'—'|escape} · {$a.pon}:{$a.onu_id}</td>
                             <td>
-                                {if $a.error}<span class="text-danger">{$a.error|escape}</span><br>{/if}
-                                {if $a.before_json}<small class="epon-mono">before: {$a.before_json|escape}</small><br>{/if}
-                                {if $a.after_json}<small class="epon-mono">after: {$a.after_json|escape}</small>{/if}
+                                <code>{$a.action|escape}</code>
+                                {if $a.summary} <span class="epon-num">{$a.summary|escape}</span>{/if}
+                                {if $a.error} <span class="text-danger">{$a.error|escape}</span>{/if}
                             </td>
+                            <td>{if $a.result eq 'ok'}<strong class="text-green">OK</strong>{else}<strong class="text-red">Error</strong>{/if}</td>
                         </tr>
                     {foreachelse}
-                        <tr><td colspan="6" class="text-center text-muted">{Lang::T('No audit records yet.')}</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted">{Lang::T('No logs found.')}</td></tr>
                     {/foreach}
                 </tbody>
             </table>

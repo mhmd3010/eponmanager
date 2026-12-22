@@ -36,7 +36,13 @@
                             <span class="label label-danger">Offline</span>
                         {/if}
                     </dd>
-                    <dt>{Lang::T('ONU MAC')}</dt><dd class="epon-mono">{$onu.mac|escape}</dd>
+                    <dt>{Lang::T('ONU MAC')}</dt>
+                    <dd class="epon-mono">
+                        {$onu.mac|escape}
+                        <button type="button" class="btn btn-xs btn-default epon-copy-mac" data-mac="{$onu.mac|escape}" title="{Lang::T('Copy MAC')}" style="margin-inline-start:4px;">
+                            <i class="fa fa-copy" aria-hidden="true"></i>
+                        </button>
+                    </dd>
                     <dt>{Lang::T('Description')}</dt><dd>{$onu.description|default:'—'|escape}</dd>
                     <dt>{Lang::T('Vendor / Model')}</dt><dd>{$onu.vendor|default:'—'|escape} {$onu.model|default:''|escape} {if $onu.type}({$onu.type|escape}){/if}</dd>
                     <dt>{Lang::T('FW / HW')}</dt><dd class="epon-num">{$onu.sw_ver|default:'—'|escape} / {$onu.hw_ver|default:'—'|escape}</dd>
@@ -118,7 +124,12 @@
                     <tbody>
                         {foreach $connected_devices as $dev}
                             <tr>
-                                <td class="epon-mono">{$dev.mac|escape}</td>
+                                <td class="epon-mono">
+                                    {$dev.mac|escape}
+                                    <button type="button" class="btn btn-xs btn-default epon-copy-mac" data-mac="{$dev.mac|escape}" title="{Lang::T('Copy MAC')}" style="margin-inline-start:4px;">
+                                        <i class="fa fa-copy" aria-hidden="true"></i>
+                                    </button>
+                                </td>
                                 <td class="text-right epon-num">{if $dev.vlan !== null}{$dev.vlan}{else}—{/if}</td>
                             </tr>
                         {foreachelse}
@@ -198,6 +209,7 @@
                     </tbody>
                 </table>
             </div>
+            {include file="pagination.tpl"}
         </div>
     </div>
 </div>
@@ -205,6 +217,37 @@
 {literal}
 <script>
 (function () {
+    document.querySelectorAll('.epon-copy-mac').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var val = btn.getAttribute('data-mac') || '';
+            if (!val) return;
+            var done = function () {
+                var old = btn.innerHTML;
+                btn.innerHTML = '<i class="fa fa-check" aria-hidden="true"></i>';
+                setTimeout(function () { btn.innerHTML = old; }, 1200);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(val).then(done).catch(function () {
+                    var ta = document.createElement('textarea');
+                    ta.value = val;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    done();
+                });
+            } else {
+                var ta = document.createElement('textarea');
+                ta.value = val;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                done();
+            }
+        });
+    });
+
     var form = document.getElementById('epon-vlan-form');
     var select = document.getElementById('epon-isp');
     if (!form || !select) return;

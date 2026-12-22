@@ -2,6 +2,20 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.0] - 2026-12-22
+
+### Added
+- Added **Copy** buttons next to **ONU MAC** and each **Connected Device MAC** on **ONU Detail**.
+- Added **10 per page** pagination (`pagination.tpl`, `live=0` so paging doesn't re-poll the OLT) to **Recent Actions** on **ONU Detail**.
+- Added **Keep / Delete logs** selector (`7d`, `30d`, `90d`, `All`) on the **Logs** page (admin-only, CSRF-protected).
+
+### Changed
+- Simplified **Logs** tables (`Date`, `User`, `OLT / ONU`, `Description`, `Result`) to match PHPNuxBill's compact log style instead of raw JSON dumps.
+- Reduced nav button sizes by ~20% across desktop and mobile.
+
+### Fixed
+- Fixed `Unable to open lock file for OLT #1` caused by CLI `--cron` creating `/tmp/eponmanager_locks` as `root` with `0750` permissions; locks are now scoped by install path, created with `0777`/`0666` permissions, and fall back to `/tmp` if needed.
+
 ## [1.5.5] - 2026-12-22
 
 ### Added

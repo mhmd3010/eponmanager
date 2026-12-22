@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.5.5');
+define('EPON_MANAGER_VERSION', '1.6.0');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -314,15 +314,25 @@ final class EponLockBusyException extends RuntimeException
 
 function epon_with_lock(int $oltId, callable $fn, bool $nonBlocking = false): mixed
 {
-    $dir = sys_get_temp_dir() . '/eponmanager_locks';
+    $scope = substr(sha1(EPON_PLUGIN_DIR), 0, 12);
+    $dir = sys_get_temp_dir() . '/eponmanager_locks_' . $scope;
     if (!is_dir($dir)) {
-        @mkdir($dir, 0770, true);
+        @mkdir($dir, 0777, true);
     }
+    @chmod($dir, 0777);
+
     $path = $dir . '/olt_' . $oltId . '.lock';
     $fh = @fopen($path, 'c+');
     if (!is_resource($fh)) {
+        // Fallback if an existing subdirectory has incompatible ownership/permissions.
+        $path = sys_get_temp_dir() . '/eponmanager_' . $scope . '_olt_' . $oltId . '.lock';
+        $fh = @fopen($path, 'c+');
+    }
+    if (!is_resource($fh)) {
         throw new RuntimeException("Unable to open lock file for OLT #{$oltId}.");
     }
+    @chmod($path, 0666);
+
     $flags = $nonBlocking ? (LOCK_EX | LOCK_NB) : LOCK_EX;
     if (!flock($fh, $flags)) {
         fclose($fh);
@@ -3183,7 +3193,17 @@ function eponmanager_onu(): void
         }
     }
 
-    $auditStmt = $pdo->prepare('SELECT ts, username, action, result, error, before_json, after_json FROM tbl_epon_audit_log WHERE olt_id = ? AND pon = ? AND onu_id = ? ORDER BY id DESC LIMIT 10');
+    $auditCountStmt = $pdo->prepare('SELECT COUNT(*) FROM tbl_epon_audit_log WHERE olt_id = ? AND pon = ? AND onu_id = ?');
+    $auditCountStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
+    $auditTotal = (int) $auditCountStmt->fetchColumn();
+    $pg = epon_paginate($auditTotal, ['id' => $id, 'live' => '0']);
+
+    $auditStmt = $pdo->prepare(
+        "SELECT ts, username, action, result, error, before_json, after_json
+         FROM tbl_epon_audit_log
+         WHERE olt_id = ? AND pon = ? AND onu_id = ?
+         ORDER BY id DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
+    );
     $auditStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
     $history = $auditStmt->fetchAll(PDO::FETCH_ASSOC);
     foreach ($history as &$h) {
@@ -3232,6 +3252,7 @@ function eponmanager_onu(): void
     $ui->assign('live_error', $liveError);
     $ui->assign('offline_notice', $offlineNotice);
     $ui->assign('connected_devices', $connectedDevices);
+    epon_assign_pagination('plugin/eponmanager_onu', $pg, count($history));
     epon_render('onu_detail.tpl');
 }
 
@@ -3410,7 +3431,30 @@ function eponmanager_logs(): void
     global $ui;
     epon_boot_ui(Lang::T('Sync & Audit Logs'), 'logs', true);
     $pdo = ORM::get_db();
-    $view = ($_GET['view'] ?? 'audit') === 'sync' ? 'sync' : 'audit';
+    $view = ($_GET['view'] ?? ($_POST['view'] ?? 'audit')) === 'sync' ? 'sync' : 'audit';
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $back = epon_url('plugin/eponmanager_logs', ['view' => $view]);
+        epon_require_post_csrf($back);
+        $action = (string) ($_POST['action'] ?? '');
+        $table = $view === 'sync' ? 'tbl_epon_sync_runs' : 'tbl_epon_audit_log';
+        $col = $view === 'sync' ? 'started_at' : 'ts';
+
+        if ($action === 'prune') {
+            $days = max(0, min(365, (int) ($_POST['keep_days'] ?? 30)));
+            if ($days === 0) {
+                $deleted = (int) $pdo->exec("DELETE FROM {$table}");
+                r2($back, 's', "Cleared {$deleted} log rows.");
+            } else {
+                $cutoff = date('Y-m-d H:i:s', time() - ($days * 86400));
+                $stmt = $pdo->prepare("DELETE FROM {$table} WHERE {$col} < ?");
+                $stmt->execute([$cutoff]);
+                $deleted = $stmt->rowCount();
+                r2($back, 's', "Deleted {$deleted} logs older than {$days} days.");
+            }
+            exit;
+        }
+    }
 
     if ($view === 'sync') {
         $totalLogs = (int) $pdo->query('SELECT COUNT(*) FROM tbl_epon_sync_runs')->fetchColumn();
@@ -3430,6 +3474,21 @@ function eponmanager_logs(): void
              LEFT JOIN tbl_epon_olts l ON l.id = a.olt_id
              ORDER BY a.id DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
         )->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$a) {
+            $summary = '';
+            if (($a['action'] ?? '') === 'change_vlan') {
+                $b = json_decode((string) ($a['before_json'] ?? ''), true);
+                $af = json_decode((string) ($a['after_json'] ?? ''), true);
+                $from = is_array($b) ? (($b['mode'] ?? '') === 'transparent' ? 'transparent' : (string) ($b['pvid'] ?? '')) : '';
+                $to = is_array($af) ? (($af['mode'] ?? '') === 'transparent' ? 'transparent' : (string) ($af['pvid'] ?? '')) : '';
+                $summary = ($from !== '' && $to !== '') ? "{$from} → {$to}" : $to;
+            } elseif (($a['action'] ?? '') === 'change_description') {
+                $af = json_decode((string) ($a['after_json'] ?? ''), true);
+                $summary = is_array($af) ? (string) ($af['description'] ?? '') : '';
+            }
+            $a['summary'] = $summary;
+        }
+        unset($a);
     }
 
     $ui->assign('view', $view);

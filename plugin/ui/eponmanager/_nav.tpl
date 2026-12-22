@@ -41,6 +41,15 @@
 .epon-wrap .epon-nav-tabs > .btn {
     flex: 0 0 auto;
     white-space: nowrap;
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.epon-wrap .epon-nav-meta > .btn {
+    padding: 4px 9px;
+    font-size: 11px;
+    line-height: 1.3;
 }
 
 .epon-wrap .epon-nav-meta {
@@ -377,19 +386,19 @@
     }
 
     .epon-wrap .btn {
-        min-height: 30px;
-        padding: 4px 9px;
-        font-size: 12px;
+        min-height: 26px;
+        padding: 3px 7px;
+        font-size: 11px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 5px;
+        gap: 4px;
     }
 
     .epon-wrap .btn-xs,
     .epon-wrap .box-tools .btn {
-        min-height: 26px;
-        padding: 2px 7px;
+        min-height: 24px;
+        padding: 2px 6px;
     }
 
     .epon-wrap .box-header {
