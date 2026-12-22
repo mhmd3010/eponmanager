@@ -6,7 +6,20 @@
 
 <h1 align="center">EPONManager</h1>
 
-<p align="center">EPON OLT &amp; ONU management plugin for PHPNuxBill Legacy.</p>
+<p align="center">
+  <strong>EPON OLT &amp; ONU Management Plugin for PHPNuxBill Legacy</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP Version">
+  <img src="https://img.shields.io/badge/PHPNuxBill-Legacy-3B82F6?style=flat-square" alt="PHPNuxBill">
+  <img src="https://img.shields.io/badge/Database-MariaDB%20%7C%20MySQL-4479A1?style=flat-square&logo=mariadb&logoColor=white" alt="Database">
+  <img src="https://img.shields.io/badge/License-MIT-FF6655?style=flat-square" alt="License">
+</p>
+
+---
+
+Manage EPON OLTs and ONUs right inside PHPNuxBill Legacy.
 
 ---
 
@@ -19,27 +32,17 @@
 - **VLANs:** Pull VLANs directly from the OLT (`show vlan`).
 - **Alerts & Telegram:** Transition-based offline/online alerts for OLTs and ports with Telegram notifications via PHPNuxBill.
 
+---
+
 ## Install
 
 Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** (or upload the ZIP).
 
-Manual install:
+Tables are created automatically when you open the plugin. Copy the cron command from **EPON Manager → Settings**.
 
-```bash
-cp -r plugin/* /path/to/phpnuxbill/system/plugin/
-```
-
-Tables are created automatically when you open the plugin.
-
-## Cron (every 5 minutes)
-
-Copy the command from **EPON Manager → Settings**:
-
-```cron
-*/5 * * * * php /path/to/phpnuxbill/system/plugin/eponmanager.php --cron >> /var/log/epon_sync.log 2>&1
-```
+---
 
 ## Support
 
-- [Telegram](https://t.me/mhmd_3010)
-- [GitHub](https://github.com/mhmd3010/eponmanager)
+[![Telegram](https://img.shields.io/badge/Telegram-Mahmud-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
+[![GitHub](https://img.shields.io/badge/GitHub-mhmd3010-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mhmd3010)
