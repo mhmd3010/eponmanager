@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.7] - 2026-12-22
+
+### Added
+- Added a **Back** button in the nav bar on all sub-pages (falls back to **Dashboard** when there is no browser history).
+
 ## [1.6.6] - 2026-12-22
 
 ### Changed

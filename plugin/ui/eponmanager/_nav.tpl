@@ -488,6 +488,11 @@
 <div class="epon-wrap">
     <nav class="epon-nav" aria-label="{Lang::T('EPON Manager Navigation')}">
         <div class="epon-nav-tabs">
+            {if $epon_tab neq 'dashboard'}
+                <a href="{$_url}plugin/eponmanager" class="btn btn-sm btn-default" onclick="if (window.history.length > 1) { window.history.back(); return false; }">
+                    <i class="fa fa-arrow-left" aria-hidden="true"></i> {Lang::T('Back')}
+                </a>
+            {/if}
             <a href="{$_url}plugin/eponmanager" class="btn btn-sm btn-primary{if $epon_tab eq 'dashboard'} active{/if}">
                 <i class="fa fa-dashboard" aria-hidden="true"></i> {Lang::T('Dashboard')}
             </a>
