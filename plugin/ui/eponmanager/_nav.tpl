@@ -223,11 +223,33 @@
 }
 
 .epon-wrap .epon-fp-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 10px;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #8b949e;
+    color: #e6edf3;
     white-space: nowrap;
+    padding-inline: 2px;
+}
+
+.epon-wrap .epon-fp-label::before,
+.epon-wrap .epon-fp-label::after {
+    content: "";
+    flex: 1 1 auto;
+    height: 7px;
+    margin-block-start: 4px;
+    border-top: 1.5px solid #c9d1d9;
+}
+
+.epon-wrap .epon-fp-label::before {
+    border-left: 1.5px solid #c9d1d9;
+}
+
+.epon-wrap .epon-fp-label::after {
+    border-right: 1.5px solid #c9d1d9;
 }
 
 .epon-wrap .epon-fp-ports {

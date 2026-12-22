@@ -40,7 +40,7 @@
             {foreach $ports as $p}{if $p.type eq 'pon'}{assign var=has_pon value=true}{/if}{/foreach}
             {if $has_pon}
                 <div class="epon-fp-group">
-                    <span class="epon-fp-label">{Lang::T('PON Ports')}</span>
+                    <span class="epon-fp-label">{Lang::T('PON')}</span>
                     <div class="epon-fp-ports">
                         {foreach $ports as $p}
                             {if $p.type eq 'pon'}
@@ -67,7 +67,7 @@
             {foreach $ports as $p}{if $p.type neq 'pon'}{assign var=has_up value=true}{/if}{/foreach}
             {if $has_up}
                 <div class="epon-fp-group">
-                    <span class="epon-fp-label">{Lang::T('Uplink Ports')}</span>
+                    <span class="epon-fp-label">{Lang::T('GE / Uplink')}</span>
                     <div class="epon-fp-ports">
                         {foreach $ports as $p}
                             {if $p.type neq 'pon'}

@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.4.1');
+define('EPON_MANAGER_VERSION', '1.4.2');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -3491,6 +3491,7 @@ function eponmanager_ports(): void
             $p['rx_total'] = epon_format_bytes($p['rx_bytes'] ?? null);
             $p['tx_total'] = epon_format_bytes($p['tx_bytes'] ?? null);
             $p['errors_total'] = (int) ($p['input_errors'] ?? 0) + (int) ($p['output_errors'] ?? 0) + (int) ($p['crc_errors'] ?? 0);
+            epon_check_ports_alerts($pdo, $oltId, (string) $selectedOlt['name'], [$p], date('Y-m-d H:i:s'));
             echo json_encode(['ok' => true, 'port' => $p]);
         } catch (Throwable $e) {
             http_response_code(500);
@@ -3509,6 +3510,7 @@ function eponmanager_ports(): void
                     $driver->close();
                 }
             });
+            epon_check_ports_alerts($pdo, $oltId, (string) $selectedOlt['name'], $rawPorts, date('Y-m-d H:i:s'));
             foreach ($rawPorts as $p) {
                 $p['rx_rate'] = epon_format_rate($p['rx_bps'] ?? null);
                 $p['tx_rate'] = epon_format_rate($p['tx_bps'] ?? null);
@@ -3633,6 +3635,9 @@ if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($arg
         $config = is_array($config ?? null) ? $config : [];
         foreach (ORM::for_table('tbl_appconfig')->find_many() as $row) {
             $config[$row['setting']] = $row['value'];
+        }
+        if (!empty($config['timezone'])) {
+            date_default_timezone_set((string) $config['timezone']);
         }
     }
 

@@ -2,6 +2,15 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.4.2] - 2026-12-22
+
+### Added
+- Added OLT-style bracket headers (`┌─ PON ─┐` / `┌─ GE / Uplink ─┐`) above port groups on the **Ports** faceplate.
+
+### Fixed
+- Applied PHPNuxBill's configured `$config['timezone']` in CLI `--cron` so sync timestamps match local time instead of UTC (`6h ago` offset).
+- Re-enabled transition-based `epon_check_ports_alerts()` on **Ports** page load and single-port modal refresh so plugging/unplugging triggers `🟢 Up` / `🔴 Down` Telegram notifications immediately without spamming unused ports.
+
 ## [1.4.1] - 2026-12-22
 
 ### Changed
