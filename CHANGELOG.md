@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.4] - 2026-12-22
+
+### Fixed
+- VLAN confirmation modal now asks for the actual numeric `vlan_id` even for `transparent` mode rows (only falls back to `transparent` if no `vlan_id` exists).
+
 ## [1.6.3] - 2026-12-22
 
 ### Changed

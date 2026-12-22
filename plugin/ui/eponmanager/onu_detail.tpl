@@ -168,7 +168,7 @@
                             <option value="">{Lang::T('Select VLAN…')}</option>
                             {foreach $isps as $isp}
                                 <option value="{$isp.id}" data-mode="{$isp.mode|escape}" data-vlan="{$isp.vlan_id|default:''|escape}">
-                                    {$isp.name|escape} ({if $isp.mode eq 'transparent'}Transparent{else}Tag {$isp.vlan_id} Pri {$isp.pri}{/if})
+                                    {$isp.name|escape} ({if $isp.mode eq 'transparent'}{if $isp.vlan_id}{$isp.vlan_id} · {/if}Transparent{else}Tag {$isp.vlan_id} Pri {$isp.pri}{/if})
                                 </option>
                             {/foreach}
                         </select>
@@ -269,9 +269,8 @@
         var opt = select.options[select.selectedIndex];
         if (!opt || !opt.value) return;
         e.preventDefault();
-        var mode = opt.getAttribute('data-mode') || 'tag';
-        var vlan = opt.getAttribute('data-vlan') || '';
-        var expected = mode === 'transparent' ? 'transparent' : vlan;
+        var vlan = (opt.getAttribute('data-vlan') || '').trim();
+        var expected = vlan !== '' ? vlan : 'transparent';
         if (typeof Swal === 'undefined' || !Swal.fire) {
             var typed = window.prompt('Type ' + expected);
             if (typed !== null && typed.trim().toLowerCase() === expected.toLowerCase()) {
