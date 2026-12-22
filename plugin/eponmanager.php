@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.3.5');
+define('EPON_MANAGER_VERSION', '1.3.6');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -556,7 +556,16 @@ function epon_verify_csrf(string $token): bool
 
 function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $ports, string $nowStr): void
 {
-    $openStmt = $pdo->prepare('SELECT 1 FROM tbl_epon_events WHERE group_key = ? AND resolved_at IS NULL LIMIT 1');
+    global $config;
+    $rawMap = (string) ($config['epon_port_states'] ?? '');
+    $allStates = $rawMap !== '' ? json_decode($rawMap, true) : [];
+    if (!is_array($allStates)) {
+        $allStates = [];
+    }
+    $oltKey = (string) $oltId;
+    $prevStates = is_array($allStates[$oltKey] ?? null) ? $allStates[$oltKey] : [];
+    $newStates = $prevStates;
+
     $insStmt = $pdo->prepare(
         'INSERT INTO tbl_epon_events (ts, type, severity, olt_id, pon, onu_id, group_key, message)
          VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
@@ -568,20 +577,28 @@ function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $p
         if ($port === '') {
             continue;
         }
-        $isUp = strtolower((string) ($p['state'] ?? '')) === 'up';
+        $curr = strtolower((string) ($p['state'] ?? '')) === 'up' ? 'up' : 'down';
+        $prev = $prevStates[$port] ?? null;
+        $newStates[$port] = $curr;
+
         $pon = isset($p['pon']) && is_numeric($p['pon']) ? (int) $p['pon'] : null;
         $key = "olt:{$oltId}:port:{$port}:down";
 
-        $openStmt->execute([$key]);
-        $isOpen = $openStmt->fetchColumn() !== false;
-
-        if (!$isUp && !$isOpen) {
+        // Only alert on a real up -> down transition so unused or already-resolved ports stay silent.
+        if ($prev === 'up' && $curr === 'down') {
             $msg = "Port {$port} is Down";
             $insStmt->execute([$nowStr, 'port_down', 'critical', $oltId, $pon, $key, $msg]);
             epon_notify_telegram("{$oltName}: {$msg}");
-        } elseif ($isUp && $isOpen) {
+        } elseif ($curr === 'up' && $prev === 'down') {
             $resStmt->execute([$nowStr, $key]);
         }
+    }
+
+    $allStates[$oltKey] = $newStates;
+    $encoded = json_encode($allStates);
+    if (is_string($encoded)) {
+        epon_set_config('epon_port_states', $encoded);
+        $config['epon_port_states'] = $encoded;
     }
 }
 
@@ -1748,7 +1765,7 @@ final class EponAlertsEngine
 
             if ($status === 'offline') {
                 $offStreak++;
-                if ($offStreak >= 2 && !isset($suppressed[$dbId])) {
+                if ($offStreak === 2 && !isset($suppressed[$dbId])) {
                     $this->openOnce(
                         $nowStr, 'onu_offline', 'warning', $oltId, $pon, $onuNum,
                         "olt:{$oltId}:onu:{$pon}:{$onuNum}:offline",
@@ -1769,7 +1786,7 @@ final class EponAlertsEngine
             if ($status === 'online' && $color === 'red') {
                 $rxRedStreak++;
                 $rxOkStreak = 0;
-                if ($rxRedStreak >= 2) {
+                if ($rxRedStreak === 2) {
                     $this->openOnce(
                         $nowStr, 'rx_red', 'warning', $oltId, $pon, $onuNum,
                         "olt:{$oltId}:onu:{$pon}:{$onuNum}:rx_red",
@@ -3337,7 +3354,6 @@ function eponmanager_ports(): void
                     $driver->close();
                 }
             });
-            epon_check_ports_alerts($pdo, $oltId, (string) $selectedOlt['name'], $rawPorts, date('Y-m-d H:i:s'));
             foreach ($rawPorts as $p) {
                 $p['rx_rate'] = epon_format_rate($p['rx_bps'] ?? null);
                 $p['tx_rate'] = epon_format_rate($p['tx_bps'] ?? null);

@@ -2,6 +2,13 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.6] - 2026-12-22
+
+### Fixed
+- **Port Down alerts** now trigger only on a real `up → down` transition (tracked per OLT in `epon_port_states`), so unused ports and resolved alerts stay silent.
+- Stopped triggering port alert checks when switching OLTs on the **Ports** page (runs during sync only).
+- **ONU offline** and **Rx red** alerts now trigger once when crossing the 2-sync threshold (`=== 2`), so manually resolved alerts don't re-appear on the next sync while the ONU stays in the same state.
+
 ## [1.3.5] - 2026-12-22
 
 ### Fixed
