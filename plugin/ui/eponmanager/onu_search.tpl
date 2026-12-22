@@ -62,7 +62,7 @@
             </thead>
             <tbody>
                 {foreach $onus as $row}
-                    <tr style="cursor:pointer" onclick="window.location='{$_url}plugin/eponmanager_onu&id={$row.id}'">
+                    <tr data-href="{$_url}plugin/eponmanager_onu&id={$row.id}" style="cursor:pointer">
                         <td class="epon-num">
                             <strong>{$row.olt_name|escape}</strong> <span class="text-muted">· PON {$row.pon}:{$row.onu_id}</span>
                         </td>

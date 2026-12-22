@@ -579,7 +579,14 @@
             wrap.addEventListener('click', function (e) {
                 if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-                if (!a) return;
+                if (!a) {
+                    var tr = e.target && e.target.closest ? e.target.closest('tr[data-href]') : null;
+                    if (tr && !e.target.closest('button, input, select, form')) {
+                        showOverlay();
+                        window.location = tr.getAttribute('data-href');
+                    }
+                    return;
+                }
                 var href = a.getAttribute('href') || '';
                 if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
                 if (a.target === '_blank' || a.hasAttribute('data-toggle') || a.hasAttribute('download')) return;
@@ -618,7 +625,7 @@
                                 return;
                             }
                             var rows = items.map(function (it) {
-                                return '<tr style="cursor:pointer" onclick="window.location=\'' + esc(it.url) + '\'">' +
+                                return '<tr data-href="' + esc(it.url) + '" style="cursor:pointer">' +
                                     '<td class="epon-num" style="white-space:nowrap"><strong>' + esc(it.olt_name) + '</strong> · ' + it.pon + ':' + it.onu_id + '</td>' +
                                     '<td>' + esc(it.description || '—') + '</td>' +
                                     '<td class="epon-mono">' + esc(it.mac) + '</td>' +

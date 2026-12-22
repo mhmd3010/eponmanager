@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.6.7');
+define('EPON_MANAGER_VERSION', '1.7.0');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -314,28 +314,13 @@ final class EponLockBusyException extends RuntimeException
 
 function epon_with_lock(int $oltId, callable $fn, bool $nonBlocking = false): mixed
 {
-    $scope = substr(sha1(EPON_PLUGIN_DIR), 0, 12);
-    $dir = sys_get_temp_dir() . '/eponmanager_locks_' . $scope;
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
-    }
-    @chmod($dir, 0777);
-
-    $path = $dir . '/olt_' . $oltId . '.lock';
-    $fh = @fopen($path, 'c+');
-    if (!is_resource($fh)) {
-        // Fallback if an existing subdirectory has incompatible ownership/permissions.
-        $path = sys_get_temp_dir() . '/eponmanager_' . $scope . '_olt_' . $oltId . '.lock';
-        $fh = @fopen($path, 'c+');
-    }
-    if (!is_resource($fh)) {
-        throw new RuntimeException("Unable to open lock file for OLT #{$oltId}.");
-    }
-    @chmod($path, 0666);
-
-    $flags = $nonBlocking ? (LOCK_EX | LOCK_NB) : LOCK_EX;
-    if (!flock($fh, $flags)) {
-        fclose($fh);
+    $lockName = 'epon_' . substr(sha1(EPON_PLUGIN_DIR), 0, 12) . '_olt_' . $oltId;
+    $pdo = ORM::get_db();
+    $timeout = $nonBlocking ? 0 : 15;
+    $stmt = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    $stmt->execute([$lockName, $timeout]);
+    $acquired = $stmt->fetchColumn();
+    if ((int) $acquired !== 1) {
         if ($nonBlocking) {
             throw new EponLockBusyException("Sync already in progress for OLT #{$oltId}.");
         }
@@ -344,8 +329,12 @@ function epon_with_lock(int $oltId, callable $fn, bool $nonBlocking = false): mi
     try {
         return $fn();
     } finally {
-        flock($fh, LOCK_UN);
-        fclose($fh);
+        try {
+            $rel = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+            $rel->execute([$lockName]);
+        } catch (Throwable) {
+            // Connection close releases MySQL advisory locks automatically.
+        }
     }
 }
 
@@ -667,6 +656,54 @@ function epon_url(string $route, array $params = []): string
     }
     $sep = str_contains($base, '?') ? '&' : '?';
     return $base . $sep . http_build_query($params);
+}
+
+function epon_format_vlan_change(?string $beforeJson, ?string $afterJson): string
+{
+    $fmt = static function ($v): string {
+        if (!is_array($v)) {
+            return '';
+        }
+        if (($v['mode'] ?? '') === 'transparent') {
+            return 'transparent';
+        }
+        return isset($v['pvid']) && $v['pvid'] !== null ? (string) $v['pvid'] : '';
+    };
+    $from = $fmt(json_decode((string) $beforeJson, true));
+    $to = $fmt(json_decode((string) $afterJson, true));
+    if ($from !== '' && $to !== '') {
+        return "{$from} → {$to}";
+    }
+    return $to;
+}
+
+/** @return ?array<string, mixed> */
+function epon_load_onu_with_olt(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT o.*, l.name AS olt_name, l.host, l.port, l.transport, l.username, l.password_enc, l.enable_enc, l.model AS olt_model
+         FROM tbl_epon_onus o
+         JOIN tbl_epon_olts l ON l.id = o.olt_id
+         WHERE o.id = ? LIMIT 1'
+    );
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return is_array($row) ? $row : null;
+}
+
+function epon_require_user_json(): array
+{
+    if (function_exists('_admin')) {
+        _admin();
+    }
+    $admin = function_exists('Admin') ? Admin::_info() : ($_SESSION['admin'] ?? null);
+    if (!epon_can_view($admin)) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'error' => 'Forbidden']);
+        exit;
+    }
+    return is_array($admin) ? $admin : (array) $admin;
 }
 
 function epon_client_ip(): string
@@ -2441,15 +2478,8 @@ final class EponOnuActions
     /** @return array<string, mixed> */
     private function loadOnu(int $onuDbId): array
     {
-        $stmt = $this->pdo->prepare(
-            'SELECT o.*, l.host, l.port, l.transport, l.username, l.password_enc, l.enable_enc, l.model AS olt_model
-             FROM tbl_epon_onus o
-             JOIN tbl_epon_olts l ON l.id = o.olt_id
-             WHERE o.id = ? LIMIT 1'
-        );
-        $stmt->execute([$onuDbId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($row)) {
+        $row = epon_load_onu_with_olt($this->pdo, $onuDbId);
+        if ($row === null) {
             throw new InvalidArgumentException('ONU not found.');
         }
         if ($row['missing_since'] !== null) {
@@ -2647,9 +2677,6 @@ function eponmanager_olts(): void
     epon_boot_ui(Lang::T('OLT Devices'), 'olts', true);
     $pdo = ORM::get_db();
 
-    $sysInfo = null;
-    $sysInfoOlt = null;
-
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         epon_require_post_csrf(epon_url('plugin/eponmanager_olts'));
         $action = (string) ($_POST['action'] ?? '');
@@ -2699,74 +2726,6 @@ function eponmanager_olts(): void
                 http_response_code(500);
                 echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
             }
-            exit;
-        }
-
-        if ($action === 'info') {
-            $id = (int) ($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
-            $stmt->execute([$id]);
-            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!is_array($olt)) {
-                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('OLT not found.'));
-                exit;
-            }
-            try {
-                $sysInfo = epon_with_lock($id, static function () use ($olt): array {
-                    $driver = epon_driver_for_olt($olt, true);
-                    try {
-                        return $driver->fetchSystemInfo();
-                    } finally {
-                        $driver->close();
-                    }
-                });
-                $sysInfoOlt = $olt['name'];
-                $pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version), status = "ok" WHERE id = ?')
-                    ->execute([$sysInfo['model'] ?? '', $sysInfo['sw_version'] ?? '', $id]);
-            } catch (Throwable $e) {
-                r2(U . 'plugin/eponmanager_olts', 'e', epon_toast_text('Failed to read OLT info: ' . $e->getMessage()));
-                exit;
-            }
-        }
-
-        if ($action === 'sync_vlans') {
-            $oltId = (int) ($_POST['olt_id'] ?? 0);
-            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
-            $stmt->execute([$oltId]);
-            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
-            if (!is_array($olt)) {
-                r2(U . 'plugin/eponmanager_isps', 'e', Lang::T('Select a valid OLT first.'));
-                exit;
-            }
-            try {
-                $vlans = epon_with_lock($oltId, static function () use ($olt): array {
-                    $driver = epon_driver_for_olt($olt, true);
-                    try {
-                        return $driver->fetchVlans();
-                    } finally {
-                        $driver->close();
-                    }
-                });
-            } catch (Throwable $e) {
-                r2(U . 'plugin/eponmanager_isps', 'e', epon_toast_text('VLAN sync failed: ' . $e->getMessage()));
-                exit;
-            }
-
-            $added = 0;
-            $skipped = 0;
-            $checkStmt = $pdo->prepare('SELECT id FROM tbl_epon_isps WHERE olt_id = ? AND vlan_id = ? LIMIT 1');
-            $insStmt = $pdo->prepare('INSERT INTO tbl_epon_isps (olt_id, name, mode, vlan_id, pri, enabled, sort) VALUES (?, ?, ?, ?, 1, 1, 0)');
-            foreach ($vlans as $v) {
-                $checkStmt->execute([$oltId, $v['vlan_id']]);
-                if ($checkStmt->fetchColumn() !== false) {
-                    $skipped++;
-                    continue;
-                }
-                $insStmt->execute([$oltId, $v['name'], $v['mode'], $v['vlan_id']]);
-                $added++;
-            }
-
-            r2(U . 'plugin/eponmanager_isps', 's', epon_toast_text("Synced VLANs from {$olt['name']}: {$added} added, {$skipped} existing."));
             exit;
         }
 
@@ -2866,8 +2825,6 @@ function eponmanager_olts(): void
          FROM tbl_epon_olts ORDER BY id ASC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
     )->fetchAll(PDO::FETCH_ASSOC);
     $ui->assign('olts', $olts);
-    $ui->assign('sys_info', $sysInfo);
-    $ui->assign('sys_info_olt', $sysInfoOlt);
     epon_assign_pagination('plugin/eponmanager_olts', $pg, count($olts));
     epon_render('olts.tpl');
 }
@@ -2878,7 +2835,7 @@ function eponmanager_onus(): void
     $pdo = ORM::get_db();
 
     if (($_GET['format'] ?? '') === 'json') {
-        epon_boot_ui(Lang::T('ONU Search'), 'onus');
+        epon_require_user_json();
         header('Content-Type: application/json; charset=utf-8');
         $q = trim((string) ($_GET['q'] ?? ''));
         if (mb_strlen($q) < 2) {
@@ -3065,16 +3022,9 @@ function eponmanager_onu(): void
         }
     }
 
-    $stmt = $pdo->prepare(
-        'SELECT o.*, l.name AS olt_name, l.host, l.port, l.transport, l.username, l.password_enc, l.enable_enc, l.model AS olt_model
-         FROM tbl_epon_onus o
-         JOIN tbl_epon_olts l ON l.id = o.olt_id
-         WHERE o.id = ? LIMIT 1'
-    );
-    $stmt->execute([$id]);
-    $onu = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!is_array($onu)) {
-        r2(U . 'plugin/eponmanager_onus', 'e', Lang::T('ONU not found.'));
+    $onu = epon_load_onu_with_olt($pdo, $id);
+    if ($onu === null) {
+        r2(epon_url('plugin/eponmanager_onus'), 'e', Lang::T('ONU not found.'));
         exit;
     }
 
@@ -3161,8 +3111,7 @@ function eponmanager_onu(): void
                 }
             }
 
-            $stmt->execute([$id]);
-            $onu = $stmt->fetch(PDO::FETCH_ASSOC);
+            $onu = epon_load_onu_with_olt($pdo, $id) ?? $onu;
         } catch (Throwable $e) {
             $liveError = $e->getMessage();
         }
@@ -3207,27 +3156,9 @@ function eponmanager_onu(): void
     $auditStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
     $history = $auditStmt->fetchAll(PDO::FETCH_ASSOC);
     foreach ($history as &$h) {
-        $h['detail'] = '';
-        if (($h['action'] ?? '') === 'change_vlan') {
-            $b = json_decode((string) ($h['before_json'] ?? ''), true);
-            $a = json_decode((string) ($h['after_json'] ?? ''), true);
-            $fmtVlan = static function ($v): string {
-                if (!is_array($v)) {
-                    return '';
-                }
-                if (($v['mode'] ?? '') === 'transparent') {
-                    return 'transparent';
-                }
-                return isset($v['pvid']) && $v['pvid'] !== null ? (string) $v['pvid'] : '';
-            };
-            $from = $fmtVlan($b);
-            $to = $fmtVlan($a);
-            if ($from !== '' && $to !== '') {
-                $h['detail'] = "{$from} → {$to}";
-            } elseif ($to !== '') {
-                $h['detail'] = $to;
-            }
-        }
+        $h['detail'] = ($h['action'] ?? '') === 'change_vlan'
+            ? epon_format_vlan_change($h['before_json'] ?? null, $h['after_json'] ?? null)
+            : '';
     }
     unset($h);
 
@@ -3477,11 +3408,7 @@ function eponmanager_logs(): void
         foreach ($rows as &$a) {
             $summary = '';
             if (($a['action'] ?? '') === 'change_vlan') {
-                $b = json_decode((string) ($a['before_json'] ?? ''), true);
-                $af = json_decode((string) ($a['after_json'] ?? ''), true);
-                $from = is_array($b) ? (($b['mode'] ?? '') === 'transparent' ? 'transparent' : (string) ($b['pvid'] ?? '')) : '';
-                $to = is_array($af) ? (($af['mode'] ?? '') === 'transparent' ? 'transparent' : (string) ($af['pvid'] ?? '')) : '';
-                $summary = ($from !== '' && $to !== '') ? "{$from} → {$to}" : $to;
+                $summary = epon_format_vlan_change($a['before_json'] ?? null, $a['after_json'] ?? null);
             } elseif (($a['action'] ?? '') === 'change_description') {
                 $af = json_decode((string) ($a['after_json'] ?? ''), true);
                 $summary = is_array($af) ? (string) ($af['description'] ?? '') : '';

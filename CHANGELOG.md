@@ -2,6 +2,15 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.7.0] - 2026-12-22
+
+### Security & Cleanup
+- Replaced `/tmp` lock files (`0777`/`0666`) with MySQL/MariaDB advisory locks (`GET_LOCK()` / `RELEASE_LOCK()`), removing filesystem permission issues and shared-`/tmp` risks permanently.
+- Removed dead `action=info` and stray duplicate `action=sync_vlans` branches from `eponmanager_olts()`, plus unused `$sysInfo` / `$sysInfoOlt` assignments.
+- Deduplicated the `JOIN tbl_epon_olts` ONU loader (`epon_load_onu_with_olt()`) and the VLAN change formatter (`epon_format_vlan_change()`).
+- Added lightweight `epon_require_user_json()` for live search keystrokes (skips full `epon_boot_ui()` and alert count queries).
+- Replaced inline `onclick="window.location=..."` row handlers with `data-href` event delegation.
+
 ## [1.6.7] - 2026-12-22
 
 ### Added
