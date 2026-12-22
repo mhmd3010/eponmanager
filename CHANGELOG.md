@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.8] - 2026-12-22
+
+### Added
+- Added recovery events and Telegram notifications when an **OLT** (`🟢 OLT is Online`) or **port** (`🟢 Port <port> is Up`) comes back up after being down.
+- Added minimal `🔴` / `🟢` indicators to OLT and port Telegram alerts.
+
 ## [1.3.7] - 2026-12-22
 
 ### Added

@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.3.7');
+define('EPON_MANAGER_VERSION', '1.3.8');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -584,13 +584,16 @@ function epon_check_ports_alerts(PDO $pdo, int $oltId, string $oltName, array $p
         $pon = isset($p['pon']) && is_numeric($p['pon']) ? (int) $p['pon'] : null;
         $key = "olt:{$oltId}:port:{$port}:down";
 
-        // Only alert on a real up -> down transition so unused or already-resolved ports stay silent.
+        // Only alert on a real up -> down or down -> up transition so unused/resolved ports stay silent.
         if ($prev === 'up' && $curr === 'down') {
             $msg = "Port {$port} is Down";
             $insStmt->execute([$nowStr, 'port_down', 'critical', $oltId, $pon, $key, $msg]);
-            epon_notify_telegram("{$oltName}: {$msg}");
-        } elseif ($curr === 'up' && $prev === 'down') {
+            epon_notify_telegram("🔴 {$oltName}: {$msg}");
+        } elseif ($prev === 'down' && $curr === 'up') {
+            $msg = "Port {$port} is Up";
             $resStmt->execute([$nowStr, $key]);
+            $insStmt->execute([$nowStr, 'port_up', 'info', $oltId, $pon, null, $msg]);
+            epon_notify_telegram("🟢 {$oltName}: {$msg}");
         }
     }
 
@@ -1888,7 +1891,14 @@ final class EponAlertsEngine
     {
         $key = "olt:{$oltId}:unreachable";
         if ($syncOk) {
-            $this->resolveGroup($nowStr, $key);
+            if ($this->hasOpenGroup($key)) {
+                $this->resolveGroup($nowStr, $key);
+                $this->createEvent($nowStr, 'olt_online', 'info', $oltId, null, null, null, 'OLT is Online');
+                $nameStmt = $this->pdo->prepare('SELECT name FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+                $nameStmt->execute([$oltId]);
+                $oltName = (string) ($nameStmt->fetchColumn() ?: "OLT #{$oltId}");
+                epon_notify_telegram("🟢 {$oltName}: OLT is Online");
+            }
             return;
         }
         $stmt = $this->pdo->prepare('SELECT ok FROM tbl_epon_sync_runs WHERE olt_id = ? ORDER BY id DESC LIMIT 2');
@@ -1900,7 +1910,7 @@ final class EponAlertsEngine
                 $nameStmt = $this->pdo->prepare('SELECT name FROM tbl_epon_olts WHERE id = ? LIMIT 1');
                 $nameStmt->execute([$oltId]);
                 $oltName = (string) ($nameStmt->fetchColumn() ?: "OLT #{$oltId}");
-                epon_notify_telegram("{$oltName}: OLT is Offline");
+                epon_notify_telegram("🔴 {$oltName}: OLT is Offline");
             }
         }
     }
