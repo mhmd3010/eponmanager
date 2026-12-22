@@ -2,6 +2,21 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.2.3] - 2026-12-22
+
+### Added
+- Added **Sync VLANs** on the **VLANs** page (`show vlan`) to import EPON VLANs from an OLT without overwriting existing profiles.
+- Added a **Connected Devices** table on the ONU detail page showing learned device MAC and VLAN.
+
+### Changed
+- Dashboard now shows only **Critical** alerts, and the **Alerts** nav link shows the open count in a red badge (`bg-red`).
+- Split **Distance** and **Uptime** into separate columns in a single-row scrollable **ONUs** table.
+- Simplified **Support Actions** on ONU detail (removed `profile` wording and clutter) and renamed **Refresh Live** to **Refresh**.
+
+### Fixed
+- **Refresh** now fetches live ONU status (`uptime`, `distance`, `status`, `last offline`) alongside optical stats, VLAN, and connected devices.
+- Added `terminal length 0` and guarded `exit` cleanup in `fetchOnuLive()` to prevent `Connection closed before OLT prompt returned.` errors.
+
 ## [1.2.2] - 2026-12-21
 
 ### Added
