@@ -17,11 +17,6 @@
   <img src="https://img.shields.io/badge/License-MIT-FF6655?style=flat-square" alt="License">
 </p>
 
----
-
-Manage EPON OLTs and ONUs right inside PHPNuxBill Legacy.
-
----
 
 ## Features
 
@@ -44,5 +39,5 @@ Tables are created automatically when you open the plugin. Copy the cron command
 
 ## Support
 
-[![Telegram](https://img.shields.io/badge/Telegram-Mahmud-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
-[![GitHub](https://img.shields.io/badge/GitHub-mhmd3010-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mhmd3010)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mhmd3010)
