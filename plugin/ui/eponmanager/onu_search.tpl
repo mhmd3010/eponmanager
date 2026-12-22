@@ -78,9 +78,7 @@
                         <td class="text-right epon-num">{$row.distance_m} m</td>
                         <td class="text-right epon-num text-muted">{$row.uptime_human}</td>
                         <td class="text-right epon-col-fit">
-                            <a href="{$_url}plugin/eponmanager_onu&id={$row.id}" class="btn btn-sm btn-default epon-btn-icon">
-                                <i class="fa fa-wrench" aria-hidden="true"></i>{Lang::T('Open')}
-                            </a>
+                            <a href="{$_url}plugin/eponmanager_onu&id={$row.id}" class="btn btn-sm btn-default">{Lang::T('Details')}</a>
                         </td>
                     </tr>
                 {foreachelse}

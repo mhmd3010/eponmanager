@@ -2743,7 +2743,8 @@ function eponmanager_onu(): void
 
     $liveError = null;
     $offlineNotice = null;
-    if (isset($_GET['refresh']) && $_GET['refresh'] === '1') {
+    // Automatically pull live ONU data on GET (opening Details or clicking Refresh), saving to DB like oltman.
+    if (($_GET['live'] ?? '1') !== '0') {
         try {
             $live = epon_with_lock((int) $onu['olt_id'], static function () use ($onu): array {
                 $driver = epon_driver_for_olt($onu, true);
