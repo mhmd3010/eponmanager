@@ -95,6 +95,7 @@
     margin-inline-start: 0;
     min-width: 0;
     overflow-wrap: break-word;
+    text-align: end;
 }
 
 .epon-wrap .epon-help {
@@ -391,14 +392,29 @@
         padding: 2px 7px;
     }
 
+    .epon-wrap .box-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+    }
+
+    .epon-wrap .box-header > .box-title {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
     .epon-wrap .box-header > .box-tools {
         position: static;
         float: none !important;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-content: flex-end;
         gap: 6px;
-        margin-top: 8px;
+        margin-top: 0;
+        margin-inline-start: auto;
     }
 
     .epon-wrap .epon-nav {
