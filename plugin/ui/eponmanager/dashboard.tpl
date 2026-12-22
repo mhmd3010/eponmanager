@@ -68,8 +68,8 @@
             <tbody>
                 {foreach $olts as $olt}
                     <tr>
-                        <td><strong>{$olt.name|escape}</strong></td>
-                        <td>{$olt.model|default:'—'|escape}</td>
+                        <td class="epon-olt-info-trigger" style="cursor:pointer"><strong>{$olt.name|escape}</strong></td>
+                        <td class="epon-olt-info-trigger" style="cursor:pointer">{$olt.model|default:'—'|escape}</td>
                         <td>
                             {if $olt.status eq 'ok'}
                                 <span class="label label-success"><i class="fa fa-check" aria-hidden="true"></i> OK</span>
@@ -166,6 +166,13 @@
         return String(v == null || v === '' ? '—' : v)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+    document.querySelectorAll('.epon-olt-info-trigger').forEach(function (cell) {
+        cell.addEventListener('click', function () {
+            var tr = cell.closest('tr');
+            var infoBtn = tr ? tr.querySelector('.epon-olt-info-btn') : null;
+            if (infoBtn) infoBtn.click();
+        });
+    });
     document.querySelectorAll('.epon-olt-info-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var id = btn.getAttribute('data-id');

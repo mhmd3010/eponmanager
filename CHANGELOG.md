@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.5.2] - 2026-12-22
+
+### Added
+- Clicking an OLT's **Name** or **Model** cell on the **Dashboard** now opens its **Info** modal.
+
 ## [1.5.1] - 2026-12-22
 
 ### Changed
