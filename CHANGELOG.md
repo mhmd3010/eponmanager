@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.5] - 2026-12-22
+
+### Fixed
+- Moved the **OLT Info** and **Port Details** modals inside `.epon-wrap` (so plugin styles and `overscroll-behavior: contain` apply), sized them cleanly (`max-width: 440px` / `460px`), and switched rows to compact two-column `table-condensed` layouts with no empty stacked space.
+
 ## [1.3.4] - 2026-12-22
 
 ### Changed

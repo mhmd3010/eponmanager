@@ -110,7 +110,7 @@
 </div>
 
 <div class="modal fade" id="epon-port-modal" tabindex="-1" role="dialog" aria-labelledby="epon-port-modal-title">
-    <div class="modal-dialog" role="document">
+    <div class="modal-dialog modal-sm" role="document" style="width:100%; max-width:460px;">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
@@ -118,7 +118,7 @@
             </div>
             <div class="modal-body" id="epon-port-modal-body"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
             </div>
         </div>
     </div>
@@ -142,20 +142,20 @@
             var tagged = Array.isArray(p.tagged_vlans) && p.tagged_vlans.length ? p.tagged_vlans.join(', ') : '—';
             var untagged = Array.isArray(p.untagged_vlans) && p.untagged_vlans.length ? p.untagged_vlans.join(', ') : '—';
             body.innerHTML =
-                '<dl class="epon-dl">' +
-                '<dt>Type</dt><dd>' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</dd>' +
-                '<dt>Status</dt><dd><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></dd>' +
-                '<dt>Description</dt><dd>' + esc(p.description) + '</dd>' +
-                '<dt>Media</dt><dd>' + esc(p.media) + '</dd>' +
-                '<dt>Speed / Duplex</dt><dd class="epon-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</dd>' +
-                '<dt>Link Type</dt><dd>' + esc(p.link_type) + '</dd>' +
-                '<dt>PVID</dt><dd class="epon-num">' + esc(p.pvid) + '</dd>' +
-                '<dt>Tagged VLANs</dt><dd class="epon-num">' + esc(tagged) + '</dd>' +
-                '<dt>Untagged VLANs</dt><dd class="epon-num">' + esc(untagged) + '</dd>' +
-                '<dt>Live Rx / Tx</dt><dd class="epon-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</dd>' +
-                '<dt>Total Rx / Tx</dt><dd class="epon-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</dd>' +
-                '<dt>Errors (In / Out / CRC)</dt><dd class="epon-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</dd>' +
-                '</dl>';
+                '<table class="table table-condensed" style="margin:0"><tbody>' +
+                '<tr><th style="width:140px; border-top:0">Type</th><td style="border-top:0">' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</td></tr>' +
+                '<tr><th>Status</th><td><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></td></tr>' +
+                '<tr><th>Description</th><td>' + esc(p.description) + '</td></tr>' +
+                '<tr><th>Media</th><td>' + esc(p.media) + '</td></tr>' +
+                '<tr><th>Speed / Duplex</th><td class="epon-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</td></tr>' +
+                '<tr><th>Link Type</th><td>' + esc(p.link_type) + '</td></tr>' +
+                '<tr><th>PVID</th><td class="epon-num">' + esc(p.pvid) + '</td></tr>' +
+                '<tr><th>Tagged VLANs</th><td class="epon-num">' + esc(tagged) + '</td></tr>' +
+                '<tr><th>Untagged VLANs</th><td class="epon-num">' + esc(untagged) + '</td></tr>' +
+                '<tr><th>Live Rx / Tx</th><td class="epon-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</td></tr>' +
+                '<tr><th>Total Rx / Tx</th><td class="epon-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</td></tr>' +
+                '<tr><th>Errors (In/Out/CRC)</th><td class="epon-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</td></tr>' +
+                '</tbody></table>';
             if (window.jQuery && jQuery.fn.modal) {
                 jQuery('#epon-port-modal').modal('show');
             }

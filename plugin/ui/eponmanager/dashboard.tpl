@@ -140,11 +140,9 @@
 </div>
 {/if}
 
-</div>
-
 {if $epon_is_admin}
 <div class="modal fade" id="epon-olt-info-modal" tabindex="-1" role="dialog" aria-labelledby="epon-olt-info-title">
-    <div class="modal-dialog" role="document">
+    <div class="modal-dialog modal-sm" role="document" style="width:100%; max-width:440px;">
         <div class="modal-content">
             <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
@@ -152,7 +150,7 @@
             </div>
             <div class="modal-body" id="epon-olt-info-body"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
+                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
             </div>
         </div>
     </div>
@@ -196,14 +194,15 @@
                             '<div class="progress progress-xs" style="margin:6px 0 0"><div class="progress-bar ' + cls + '" style="width:' + Number(d.mem_usage_pct) + '%"></div></div>';
                     }
                     body.innerHTML =
-                        '<dl class="epon-dl">' +
-                        '<dt>Model</dt><dd>' + esc(d.model) + '</dd>' +
-                        '<dt>Serial Number</dt><dd class="epon-mono">' + esc(d.serial) + '</dd>' +
-                        '<dt>HW Version</dt><dd class="epon-num">' + esc(d.hw_version) + '</dd>' +
-                        '<dt>SW Version</dt><dd class="epon-num">' + esc(d.sw_version) + '</dd>' +
-                        '<dt>Uptime</dt><dd class="epon-num">' + esc(d.uptime) + '</dd>' +
-                        '<dt>Memory</dt><dd class="epon-num">' + memHtml + '</dd>' +
-                        '</dl>';
+                        '<table class="table table-condensed" style="margin:0">' +
+                        '<tbody>' +
+                        '<tr><th style="width:125px; border-top:0">Model</th><td style="border-top:0">' + esc(d.model) + '</td></tr>' +
+                        '<tr><th>Serial Number</th><td class="epon-mono">' + esc(d.serial) + '</td></tr>' +
+                        '<tr><th>HW Version</th><td class="epon-num">' + esc(d.hw_version) + '</td></tr>' +
+                        '<tr><th>SW Version</th><td class="epon-num">' + esc(d.sw_version) + '</td></tr>' +
+                        '<tr><th>Uptime</th><td class="epon-num">' + esc(d.uptime) + '</td></tr>' +
+                        '<tr><th>Memory</th><td class="epon-num">' + memHtml + '</td></tr>' +
+                        '</tbody></table>';
                 })
                 .catch(function () {
                     body.innerHTML = '<div class="alert alert-danger" style="margin:0">Request failed.</div>';
@@ -214,4 +213,5 @@
 </script>
 {/if}
 
+</div>
 {include file="sections/footer.tpl"}
