@@ -218,7 +218,7 @@
         var vlan = opt.getAttribute('data-vlan') || '';
         var expected = mode === 'transparent' ? 'transparent' : vlan;
         if (typeof Swal === 'undefined' || !Swal.fire) {
-            var typed = window.prompt('Type "' + expected + '" to confirm VLAN change:');
+            var typed = window.prompt('Type ' + expected);
             if (typed !== null && typed.trim().toLowerCase() === expected.toLowerCase()) {
                 confirmed = true;
                 form.submit();
@@ -226,15 +226,14 @@
             return;
         }
         Swal.fire({
-            title: 'Confirm VLAN Change',
-            text: 'Type ' + expected + ' to apply this VLAN.',
+            title: 'Type ' + expected,
             input: 'text',
             inputPlaceholder: expected,
             showCancelButton: true,
             confirmButtonText: 'Apply',
             preConfirm: function (val) {
                 if (!val || val.trim().toLowerCase() !== expected.toLowerCase()) {
-                    Swal.showValidationMessage('Please type ' + expected + ' to confirm.');
+                    Swal.showValidationMessage('Type ' + expected);
                     return false;
                 }
                 return true;
