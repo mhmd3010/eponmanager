@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.4.0');
+define('EPON_MANAGER_VERSION', '1.4.1');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -3061,7 +3061,7 @@ function eponmanager_onu(): void
             $nowDt = date('Y-m-d H:i:s');
 
             if (!empty($live['offline'])) {
-                $offlineNotice = 'ONU is offline — optical diagnostics and connected devices were cleared.';
+                $offlineNotice = 'ONU is offline.';
                 $newDist = is_array($statusRow) ? (int) ($statusRow['distance_m'] ?? 0) : 0;
                 $lastReg = is_array($statusRow) && !empty($statusRow['last_reg_at']) ? str_replace('/', '-', (string) $statusRow['last_reg_at']) : $onu['last_reg_at'];
                 $lastDereg = is_array($statusRow) && !empty($statusRow['last_dereg_at']) ? str_replace('/', '-', (string) $statusRow['last_dereg_at']) : $onu['last_dereg_at'];

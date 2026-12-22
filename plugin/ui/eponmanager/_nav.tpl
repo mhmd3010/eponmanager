@@ -479,13 +479,10 @@
                                 return;
                             }
                             var rows = items.map(function (it) {
-                                var cls = it.status === 'online' ? 'text-green' : 'text-red';
-                                var lbl = it.status === 'online' ? 'Online' : 'Offline';
                                 return '<tr>' +
                                     '<td class="epon-num" style="white-space:nowrap"><strong>' + esc(it.olt_name) + '</strong> · ' + it.pon + ':' + it.onu_id + '</td>' +
                                     '<td>' + esc(it.description || '—') + '</td>' +
                                     '<td class="epon-mono">' + esc(it.mac) + '</td>' +
-                                    '<td><strong class="' + cls + '">' + lbl + '</strong></td>' +
                                     '<td class="text-right"><a href="' + esc(it.url) + '" class="btn btn-xs btn-default">Details</a></td>' +
                                     '</tr>';
                             }).join('');

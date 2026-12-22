@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.4.1] - 2026-12-22
+
+### Changed
+- Removed the cached `Online` / `Offline` column from the global **Search ONU** modal results (status is checked live when opening **Details**).
+- Shortened the offline banner on **ONU Detail** to **ONU is offline.**
+
 ## [1.4.0] - 2026-12-22
 
 ### Added
