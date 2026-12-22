@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.5.5] - 2026-12-22
+
+### Added
+- **Recent Actions** on **ONU Detail** now shows the VLAN change (`from → to`, e.g. `400 → 777`) next to `change_vlan` (works on existing history too).
+
 ## [1.5.4] - 2026-12-22
 
 ### Added

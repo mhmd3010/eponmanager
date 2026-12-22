@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.5.4');
+define('EPON_MANAGER_VERSION', '1.5.5');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -3183,9 +3183,33 @@ function eponmanager_onu(): void
         }
     }
 
-    $auditStmt = $pdo->prepare('SELECT ts, username, action, result, error FROM tbl_epon_audit_log WHERE olt_id = ? AND pon = ? AND onu_id = ? ORDER BY id DESC LIMIT 10');
+    $auditStmt = $pdo->prepare('SELECT ts, username, action, result, error, before_json, after_json FROM tbl_epon_audit_log WHERE olt_id = ? AND pon = ? AND onu_id = ? ORDER BY id DESC LIMIT 10');
     $auditStmt->execute([(int) $onu['olt_id'], (int) $onu['pon'], (int) $onu['onu_id']]);
     $history = $auditStmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($history as &$h) {
+        $h['detail'] = '';
+        if (($h['action'] ?? '') === 'change_vlan') {
+            $b = json_decode((string) ($h['before_json'] ?? ''), true);
+            $a = json_decode((string) ($h['after_json'] ?? ''), true);
+            $fmtVlan = static function ($v): string {
+                if (!is_array($v)) {
+                    return '';
+                }
+                if (($v['mode'] ?? '') === 'transparent') {
+                    return 'transparent';
+                }
+                return isset($v['pvid']) && $v['pvid'] !== null ? (string) $v['pvid'] : '';
+            };
+            $from = $fmtVlan($b);
+            $to = $fmtVlan($a);
+            if ($from !== '' && $to !== '') {
+                $h['detail'] = "{$from} → {$to}";
+            } elseif ($to !== '') {
+                $h['detail'] = $to;
+            }
+        }
+    }
+    unset($h);
 
     $connectedDevices = [];
     if (!empty($onu['connected_devices_json'])) {

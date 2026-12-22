@@ -183,7 +183,10 @@
                             <tr>
                                 <td class="epon-num">{$h.ts}</td>
                                 <td>{$h.username|escape}</td>
-                                <td><code>{$h.action|escape}</code></td>
+                                <td>
+                                    <code>{$h.action|escape}</code>
+                                    {if $h.detail}<small class="text-muted epon-num" style="margin-left:4px">{$h.detail|escape}</small>{/if}
+                                </td>
                                 <td>
                                     {if $h.result eq 'ok'}<span class="label label-success">OK</span>
                                     {else}<span class="label label-danger" title="{$h.error|escape}">Failed</span>{/if}
