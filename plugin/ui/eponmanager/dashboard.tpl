@@ -85,7 +85,10 @@
                         </td>
                         <td class="epon-num">{$olt.last_sync_at|default:'Never'}</td>
                         {if $epon_is_admin}
-                            <td class="text-right">
+                            <td class="text-right" style="white-space:nowrap">
+                                <button type="button" class="btn btn-xs btn-default epon-olt-info-btn" data-id="{$olt.id}" data-name="{$olt.name|escape}">
+                                    {Lang::T('Info')}
+                                </button>
                                 <form method="post" action="{$_url}plugin/eponmanager_sync" style="display:inline">
                                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                                     <input type="hidden" name="olt_id" value="{$olt.id}">
@@ -138,4 +141,77 @@
 {/if}
 
 </div>
+
+{if $epon_is_admin}
+<div class="modal fade" id="epon-olt-info-modal" tabindex="-1" role="dialog" aria-labelledby="epon-olt-info-title">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="epon-olt-info-title">{Lang::T('OLT Info')}</h4>
+            </div>
+            <div class="modal-body" id="epon-olt-info-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var infoUrl = '{$_url}plugin/eponmanager_olts';
+    var csrf = '{$epon_csrf|escape:'javascript'}';
+    function esc(v) {
+        return String(v == null || v === '' ? '—' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    document.querySelectorAll('.epon-olt-info-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-id');
+            var name = btn.getAttribute('data-name') || 'OLT';
+            var title = document.getElementById('epon-olt-info-title');
+            var body = document.getElementById('epon-olt-info-body');
+            title.textContent = name;
+            body.innerHTML = '<p class="text-muted text-center" style="margin:12px 0"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Loading…</p>';
+            if (window.jQuery && jQuery.fn.modal) {
+                jQuery('#epon-olt-info-modal').modal('show');
+            }
+            var fd = new FormData();
+            fd.append('csrf_token', csrf);
+            fd.append('action', 'info_json');
+            fd.append('id', id);
+            fetch(infoUrl, { method: 'POST', body: fd })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (!res.ok) {
+                        body.innerHTML = '<div class="alert alert-danger" style="margin:0">' + esc(res.error || 'Failed to load OLT info.') + '</div>';
+                        return;
+                    }
+                    var d = res.info || {};
+                    var memHtml = '—';
+                    if (d.mem_usage_pct != null) {
+                        var cls = d.mem_usage_pct >= 85 ? 'progress-bar-danger' : (d.mem_usage_pct >= 70 ? 'progress-bar-warning' : 'progress-bar-success');
+                        var extra = (d.mem_used_mb != null && d.mem_total_mb != null) ? ' <span class="text-muted">(' + esc(d.mem_used_mb) + ' / ' + esc(d.mem_total_mb) + ' MB)</span>' : '';
+                        memHtml = '<strong>' + esc(d.mem_usage_pct) + '%</strong>' + extra +
+                            '<div class="progress progress-xs" style="margin:6px 0 0"><div class="progress-bar ' + cls + '" style="width:' + Number(d.mem_usage_pct) + '%"></div></div>';
+                    }
+                    body.innerHTML =
+                        '<dl class="epon-dl">' +
+                        '<dt>Model</dt><dd>' + esc(d.model) + '</dd>' +
+                        '<dt>Serial Number</dt><dd class="epon-mono">' + esc(d.serial) + '</dd>' +
+                        '<dt>HW Version</dt><dd class="epon-num">' + esc(d.hw_version) + '</dd>' +
+                        '<dt>SW Version</dt><dd class="epon-num">' + esc(d.sw_version) + '</dd>' +
+                        '<dt>Uptime</dt><dd class="epon-num">' + esc(d.uptime) + '</dd>' +
+                        '<dt>Memory</dt><dd class="epon-num">' + memHtml + '</dd>' +
+                        '</dl>';
+                })
+                .catch(function () {
+                    body.innerHTML = '<div class="alert alert-danger" style="margin:0">Request failed.</div>';
+                });
+        });
+    });
+})();
+</script>
+{/if}
+
 {include file="sections/footer.tpl"}

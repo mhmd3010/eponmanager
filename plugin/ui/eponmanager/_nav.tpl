@@ -182,20 +182,22 @@
 
 .epon-wrap .epon-faceplate {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 16px 24px;
-    padding: 14px 16px;
+    gap: 20px;
+    padding: 16px 18px;
     background: #1e2329;
-    border-bottom: 1px solid #111418;
     color: #e6edf3;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .epon-wrap .epon-fp-brand {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 110px;
+    flex: 0 0 auto;
+    min-width: 96px;
 }
 
 .epon-wrap .epon-fp-name {
@@ -204,18 +206,20 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #f0f6fc;
+    white-space: nowrap;
 }
 
 .epon-wrap .epon-fp-model {
     font-size: 11px;
     color: #8b949e;
+    white-space: nowrap;
 }
 
 .epon-wrap .epon-fp-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    min-width: 0;
+    flex: 0 0 auto;
 }
 
 .epon-wrap .epon-fp-label {
@@ -223,71 +227,52 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #8b949e;
+    white-space: nowrap;
 }
 
 .epon-wrap .epon-fp-ports {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-wrap: nowrap;
+    gap: 10px;
 }
 
 .epon-wrap .epon-fp-port {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 6px 8px;
+    gap: 6px;
+    padding: 8px 10px;
     border-radius: 4px;
-    background: #272d35;
-    border: 1px solid #373f49;
+    background: transparent;
+    border: none;
     color: #c9d1d9;
     text-decoration: none;
     cursor: pointer;
-    min-width: 56px;
-}
-
-.epon-wrap .epon-fp-port.is-up {
-    border-color: #2ea043;
+    flex: 0 0 auto;
 }
 
 .epon-wrap .epon-fp-port.is-down {
-    border-color: #484f58;
-    opacity: 0.78;
-}
-
-.epon-wrap .epon-fp-led {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #da3633;
-}
-
-.epon-wrap .epon-fp-port.is-up .epon-fp-led {
-    background: #3fb950;
-    box-shadow: 0 0 6px rgba(63, 185, 80, 0.85);
+    opacity: 0.65;
 }
 
 .epon-wrap .epon-fp-port-name {
     font-size: 10px;
     line-height: 1;
     color: #e6edf3;
+    white-space: nowrap;
 }
 
 .epon-wrap .epon-fp-jack {
-    width: 28px;
-    height: 22px;
+    width: 34px;
+    height: 26px;
     display: block;
 }
 
 @media (hover: hover) {
     .epon-wrap .epon-fp-port:hover {
-        background: #303841;
+        background: rgba(255, 255, 255, 0.08);
         text-decoration: none;
     }
-}
-
-.epon-wrap tr.epon-port-highlight > td {
-    background-color: rgba(63, 185, 80, 0.14) !important;
 }
 
 .epon-wrap .small-box {

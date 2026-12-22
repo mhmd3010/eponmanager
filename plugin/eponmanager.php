@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.3.2');
+define('EPON_MANAGER_VERSION', '1.3.3');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -2568,6 +2568,36 @@ function eponmanager_olts(): void
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         epon_require_post_csrf(epon_url('plugin/eponmanager_olts'));
         $action = (string) ($_POST['action'] ?? '');
+
+        if ($action === 'info_json') {
+            header('Content-Type: application/json; charset=utf-8');
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $olt = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($olt)) {
+                http_response_code(404);
+                echo json_encode(['ok' => false, 'error' => 'OLT not found.']);
+                exit;
+            }
+            try {
+                $info = epon_with_lock($id, static function () use ($olt): array {
+                    $driver = epon_driver_for_olt($olt, true);
+                    try {
+                        return $driver->fetchSystemInfo();
+                    } finally {
+                        $driver->close();
+                    }
+                });
+                $pdo->prepare('UPDATE tbl_epon_olts SET model = COALESCE(NULLIF(?, ""), model), sw_version = COALESCE(NULLIF(?, ""), sw_version), status = "ok" WHERE id = ?')
+                    ->execute([$info['model'] ?? '', $info['sw_version'] ?? '', $id]);
+                echo json_encode(['ok' => true, 'name' => $olt['name'], 'info' => $info]);
+            } catch (Throwable $e) {
+                http_response_code(500);
+                echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+            }
+            exit;
+        }
 
         if ($action === 'info') {
             $id = (int) ($_POST['id'] ?? 0);

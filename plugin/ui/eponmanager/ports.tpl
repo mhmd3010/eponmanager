@@ -28,6 +28,7 @@
             </div>
         {/if}
     </div>
+
     {if $ports}
         <div class="epon-faceplate" role="region" aria-label="{Lang::T('OLT Port Faceplate')}">
             <div class="epon-fp-brand">
@@ -44,16 +45,18 @@
                         {foreach $ports as $p}
                             {if $p.type eq 'pon'}
                                 {assign var=is_up value=(strtolower($p.state) eq 'up')}
-                                <a href="#port-{$p.port|replace:'/':'-'}" class="epon-fp-port {if $is_up}is-up{else}is-down{/if}" data-port-target="port-{$p.port|replace:'/':'-'}" title="{$p.port|escape}: {if $is_up}Up{else}Down{/if}{if $p.description} — {$p.description|escape}{/if}" aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
-                                    <span class="epon-fp-led" aria-hidden="true"></span>
+                                <button type="button"
+                                    class="epon-fp-port {if $is_up}is-up{else}is-down{/if}"
+                                    data-port="{$p|@json_encode|escape}"
+                                    aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
                                     <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
-                                        <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="currentColor" stroke-width="1.4"/>
+                                        <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="{if $is_up}#3fb950{else}#6e7681{/if}" stroke-width="1.5"/>
                                         <rect x="5" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                         <rect x="15" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                         <rect x="8" y="3" width="12" height="2" rx="1" fill="{if $is_up}#3fb950{else}#6e7681{/if}"/>
                                     </svg>
                                     <span class="epon-fp-port-name epon-mono">{$p.port|escape}</span>
-                                </a>
+                                </button>
                             {/if}
                         {/foreach}
                     </div>
@@ -70,18 +73,20 @@
                             {if $p.type neq 'pon'}
                                 {assign var=is_up value=(strtolower($p.state) eq 'up')}
                                 {assign var=is_sfp value=(stripos($p.media|default:'', 'sfp') !== false || stripos($p.media|default:'', 'fiber') !== false || stripos($p.media|default:'', 'combo') !== false)}
-                                <a href="#port-{$p.port|replace:'/':'-'}" class="epon-fp-port {if $is_up}is-up{else}is-down{/if}" data-port-target="port-{$p.port|replace:'/':'-'}" title="{$p.port|escape}: {if $is_up}Up{else}Down{/if}{if $p.speed} ({$p.speed|escape}){/if}{if $p.description} — {$p.description|escape}{/if}" aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
-                                    <span class="epon-fp-led" aria-hidden="true"></span>
+                                <button type="button"
+                                    class="epon-fp-port {if $is_up}is-up{else}is-down{/if}"
+                                    data-port="{$p|@json_encode|escape}"
+                                    aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
                                     {if $is_sfp}
                                         <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
-                                            <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="currentColor" stroke-width="1.4"/>
+                                            <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="{if $is_up}#3fb950{else}#6e7681{/if}" stroke-width="1.5"/>
                                             <rect x="5" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                             <rect x="15" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                             <rect x="8" y="3" width="12" height="2" rx="1" fill="{if $is_up}#3fb950{else}#6e7681{/if}"/>
                                         </svg>
                                     {else}
                                         <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
-                                            <path d="M4 3h20v13h-4v3H8v-3H4V3z" fill="#0d1117" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                                            <path d="M4 3h20v13h-4v3H8v-3H4V3z" fill="#0d1117" stroke="{if $is_up}#3fb950{else}#6e7681{/if}" stroke-width="1.5" stroke-linejoin="round"/>
                                             <rect x="8" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
                                             <rect x="11" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
                                             <rect x="14" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
@@ -90,68 +95,70 @@
                                         </svg>
                                     {/if}
                                     <span class="epon-fp-port-name epon-mono">{$p.port|escape}</span>
-                                </a>
+                                </button>
                             {/if}
                         {/foreach}
                     </div>
                 </div>
             {/if}
         </div>
+    {else}
+        <div class="box-body text-center text-muted" style="padding:28px 16px">
+            {if $olts}{Lang::T('No ports returned by OLT.')}{else}{Lang::T('No OLTs configured yet.')}{/if}
+        </div>
     {/if}
-    <div class="box-body table-responsive no-padding">
-        <table class="table table-hover table-striped epon-table">
-            <thead>
-                <tr>
-                    <th>{Lang::T('Port')}</th>
-                    <th>{Lang::T('Type')}</th>
-                    <th>{Lang::T('Status')}</th>
-                    <th>{Lang::T('Description')}</th>
-                    <th>{Lang::T('Speed')}</th>
-                    <th class="text-right">{Lang::T('Live Rx / Tx')}</th>
-                    <th class="text-right">{Lang::T('Total Rx / Tx')}</th>
-                    <th class="text-right">{Lang::T('Errors')}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {foreach $ports as $p}
-                    <tr id="port-{$p.port|replace:'/':'-'}">
-                        <td class="epon-mono"><strong>{$p.port|escape}</strong></td>
-                        <td>{if $p.type eq 'pon'}PON{else}Uplink{/if}</td>
-                        <td>
-                            {if strtolower($p.state) eq 'up'}
-                                <strong class="text-green">Up</strong>
-                            {else}
-                                <strong class="text-red">Down</strong>
-                            {/if}
-                        </td>
-                        <td>{$p.description|default:'—'|escape}</td>
-                        <td class="epon-num">{if strtolower($p.state) eq 'up'}{$p.speed|default:'—'|escape}{else}—{/if}</td>
-                        <td class="text-right epon-num">{$p.rx_rate} / {$p.tx_rate}</td>
-                        <td class="text-right epon-num text-muted">{$p.rx_total} / {$p.tx_total}</td>
-                        <td class="text-right epon-num {if $p.errors_total > 0}text-red{/if}">{$p.errors_total}</td>
-                    </tr>
-                {foreachelse}
-                    <tr><td colspan="8" class="text-center text-muted" style="padding:28px 16px">{if $olts}{Lang::T('No ports returned by OLT.')}{else}{Lang::T('No OLTs configured yet.')}{/if}</td></tr>
-                {/foreach}
-            </tbody>
-        </table>
+</div>
+
+<div class="modal fade" id="epon-port-modal" tabindex="-1" role="dialog" aria-labelledby="epon-port-modal-title">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title epon-mono" id="epon-port-modal-title">{Lang::T('Port Details')}</h4>
+            </div>
+            <div class="modal-body" id="epon-port-modal-body"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
+            </div>
+        </div>
     </div>
 </div>
 
 {literal}
 <script>
 (function () {
-    document.querySelectorAll('.epon-fp-port[data-port-target]').forEach(function (el) {
-        el.addEventListener('click', function (e) {
-            var id = el.getAttribute('data-port-target');
-            var row = id ? document.getElementById(id) : null;
-            if (!row) return;
-            e.preventDefault();
-            document.querySelectorAll('.epon-port-highlight').forEach(function (r) {
-                r.classList.remove('epon-port-highlight');
-            });
-            row.classList.add('epon-port-highlight');
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    function esc(v) {
+        return String(v == null || v === '' ? '—' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    document.querySelectorAll('.epon-fp-port[data-port]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var p = {};
+            try { p = JSON.parse(btn.getAttribute('data-port') || '{}'); } catch (e) {}
+            var isUp = String(p.state || '').toLowerCase() === 'up';
+            var title = document.getElementById('epon-port-modal-title');
+            var body = document.getElementById('epon-port-modal-body');
+            title.textContent = p.port || 'Port';
+            var tagged = Array.isArray(p.tagged_vlans) && p.tagged_vlans.length ? p.tagged_vlans.join(', ') : '—';
+            var untagged = Array.isArray(p.untagged_vlans) && p.untagged_vlans.length ? p.untagged_vlans.join(', ') : '—';
+            body.innerHTML =
+                '<dl class="epon-dl">' +
+                '<dt>Type</dt><dd>' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</dd>' +
+                '<dt>Status</dt><dd><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></dd>' +
+                '<dt>Description</dt><dd>' + esc(p.description) + '</dd>' +
+                '<dt>Media</dt><dd>' + esc(p.media) + '</dd>' +
+                '<dt>Speed / Duplex</dt><dd class="epon-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</dd>' +
+                '<dt>Link Type</dt><dd>' + esc(p.link_type) + '</dd>' +
+                '<dt>PVID</dt><dd class="epon-num">' + esc(p.pvid) + '</dd>' +
+                '<dt>Tagged VLANs</dt><dd class="epon-num">' + esc(tagged) + '</dd>' +
+                '<dt>Untagged VLANs</dt><dd class="epon-num">' + esc(untagged) + '</dd>' +
+                '<dt>Live Rx / Tx</dt><dd class="epon-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</dd>' +
+                '<dt>Total Rx / Tx</dt><dd class="epon-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</dd>' +
+                '<dt>Errors (In / Out / CRC)</dt><dd class="epon-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</dd>' +
+                '</dl>';
+            if (window.jQuery && jQuery.fn.modal) {
+                jQuery('#epon-port-modal').modal('show');
+            }
         });
     });
 })();

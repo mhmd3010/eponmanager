@@ -2,6 +2,13 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.3] - 2026-12-22
+
+### Changed
+- Moved OLT **Info** into a modal on the **Dashboard** (button placed before **Sync Now**).
+- Removed **Add VLAN** and **Delete** from the **VLANs** page for now (synced full-width table).
+- Simplified the **Ports** faceplate: borderless port jacks with no LED dots in a single horizontally scrollable row on both mobile and desktop, removed the table below, and added a **Port Details** modal on click.
+
 ## [1.3.2] - 2026-12-22
 
 ### Added
