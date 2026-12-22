@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.2.5] - 2026-12-22
+
+### Changed
+- Renamed the ONUs table **Open** button to **Details** (no icon).
+- Opening **Details** now automatically pulls live ONU data from the OLT and saves it to the database (just like `oltman`). The **Refresh** button stays available to re-pull anytime.
+
 ## [1.2.4] - 2026-12-22
 
 ### Added
