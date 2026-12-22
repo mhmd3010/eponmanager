@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.2.5');
+define('EPON_MANAGER_VERSION', '1.3.0');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -1243,6 +1243,78 @@ final class EponVsolParser
         return $result;
     }
 
+    /** @return ?array<string, mixed> */
+    public function parseInterfaceDetail(string $raw, string $port, string $type): ?array
+    {
+        $cleaned = $this->reader->cleanOutput($raw);
+        if (preg_match('/current state\s*:\s*(\S+)/i', $cleaned, $stateMatch) !== 1) {
+            return null;
+        }
+
+        $linkState = preg_match('/Current link state:[ \t]*(\S+)/i', $cleaned, $m) === 1 ? $m[1] : $stateMatch[1];
+        $desc = preg_match('/^\s*Description:[ \t]*([^\r\n]*)/mi', $cleaned, $m) === 1 ? trim($m[1]) : '';
+        $media = preg_match('/Port hardware type is[ \t]+([^\r\n]+)/i', $cleaned, $m) === 1 ? trim($m[1]) : '';
+        $speed = preg_match('/Current link speed:[ \t]*([^,\r\n]+)/i', $cleaned, $m) === 1 ? trim($m[1]) : '';
+        $duplex = preg_match('/Current link mode:[ \t]*(\S+)/i', $cleaned, $m) === 1 ? trim($m[1]) : '';
+        $pvid = preg_match('/^\s*PVID:[ \t]*(\d+)/mi', $cleaned, $m) === 1 ? (int) $m[1] : null;
+        $linkType = preg_match('/Port link-type:[ \t]*(\S+)/i', $cleaned, $m) === 1 ? trim($m[1]) : '';
+
+        $untagged = [];
+        if (preg_match('/^\s*Untagged VLAN ID\s*:\s*([0-9 ]+)/mi', $cleaned, $m) === 1) {
+            preg_match_all('/\d+/', $m[1], $ids);
+            $untagged = array_values(array_map('intval', $ids[0]));
+        }
+
+        $tagged = [];
+        if (preg_match('/^\s*Tagged VLAN ID\s*:\s*([0-9 ]+)/mi', $cleaned, $m) === 1) {
+            preg_match_all('/\d+/', $m[1], $ids);
+            $tagged = array_values(array_map('intval', $ids[0]));
+        }
+
+        $rxBps = null;
+        if (preg_match('/Last (?:60|300) seconds input:\s*\d+\s*packets\/sec\s+(\d+)\s*bytes\/sec/i', $cleaned, $m) === 1) {
+            $rxBps = (int) $m[1];
+        }
+        $txBps = null;
+        if (preg_match('/Last (?:60|300) seconds output:\s*\d+\s*packets\/sec\s+(\d+)\s*bytes\/sec/i', $cleaned, $m) === 1) {
+            $txBps = (int) $m[1];
+        }
+
+        $rxBytes = preg_match('/Input\(total\):\s*\d+\s*packets,\s*(\d+)\s*bytes/i', $cleaned, $m) === 1 ? (int) $m[1] : null;
+        $txBytes = preg_match('/Output\(total\):\s*\d+\s*packets,\s*(\d+)\s*bytes/i', $cleaned, $m) === 1 ? (int) $m[1] : null;
+        $inErr = preg_match('/Input:\s*(\d+)\s*input errors/i', $cleaned, $m) === 1 ? (int) $m[1] : 0;
+        $crcErr = preg_match('/(\d+)\s*CRC/i', $cleaned, $m) === 1 ? (int) $m[1] : 0;
+        $outErr = preg_match('/Output:\s*(\d+)\s*output errors/i', $cleaned, $m) === 1 ? (int) $m[1] : 0;
+
+        $pon = null;
+        if ($type === 'pon' && preg_match('/\/(\d+)$/', $port, $pm) === 1) {
+            $pon = (int) $pm[1];
+        }
+
+        return [
+            'port' => $port,
+            'type' => $type,
+            'pon' => $pon,
+            'state' => $stateMatch[1],
+            'link_state' => $linkState,
+            'description' => $desc,
+            'media' => $media,
+            'speed' => $speed,
+            'duplex' => $duplex,
+            'pvid' => $pvid,
+            'link_type' => $linkType,
+            'untagged_vlans' => $untagged,
+            'tagged_vlans' => $tagged,
+            'rx_bps' => $rxBps,
+            'tx_bps' => $txBps,
+            'rx_bytes' => $rxBytes,
+            'tx_bytes' => $txBytes,
+            'input_errors' => $inErr,
+            'output_errors' => $outErr,
+            'crc_errors' => $crcErr,
+        ];
+    }
+
     private function nullableField(string $value): ?string
     {
         $trimmed = trim($value);
@@ -1312,6 +1384,46 @@ final class EponVsolDriver
         } finally {
             $this->transport->exec('exit');
         }
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function fetchPorts(): array
+    {
+        $this->transport->exec('terminal length 0');
+        $this->transport->exec('configure terminal');
+        $ports = [];
+        try {
+            $vlan1Raw = $this->transport->exec('show vlan 1');
+            preg_match_all('/\bge0\/([1-8])\b/i', $vlan1Raw, $geMatches);
+            preg_match_all('/\bepon0\/([1-8])\b/i', $vlan1Raw, $eponMatches);
+
+            $geNums = $geMatches[1] !== [] ? array_values(array_unique(array_map('intval', $geMatches[1]))) : [1, 2, 3, 4];
+            $eponNums = $eponMatches[1] !== [] ? array_values(array_unique(array_map('intval', $eponMatches[1]))) : [1, 2, 3, 4];
+            sort($geNums);
+            sort($eponNums);
+
+            foreach ($eponNums as $i) {
+                $raw = $this->transport->exec(sprintf('show interface epon 0/%d', $i));
+                $parsed = $this->parser->parseInterfaceDetail($raw, sprintf('epon0/%d', $i), 'pon');
+                if ($parsed !== null) {
+                    $ports[] = $parsed;
+                }
+            }
+            foreach ($geNums as $i) {
+                $raw = $this->transport->exec(sprintf('show interface gigabitethernet 0/%d', $i));
+                $parsed = $this->parser->parseInterfaceDetail($raw, sprintf('ge0/%d', $i), 'uplink');
+                if ($parsed !== null) {
+                    $ports[] = $parsed;
+                }
+            }
+        } finally {
+            try {
+                $this->transport->exec('exit');
+            } catch (Throwable) {
+                // Ignore cleanup error.
+            }
+        }
+        return $ports;
     }
 
     /** @return list<array<string, mixed>> */
@@ -3094,6 +3206,88 @@ function eponmanager_sync(): void
     r2(U . $back, $res['ok'] ? 's' : 'e', epon_toast_text($msg));
 }
 
+function epon_format_rate(?int $bytesPerSec): string
+{
+    if ($bytesPerSec === null) {
+        return '—';
+    }
+    $bps = $bytesPerSec * 8;
+    if ($bps >= 1000000) {
+        return number_format($bps / 1000000, 1) . ' Mbps';
+    }
+    if ($bps >= 1000) {
+        return number_format($bps / 1000, 1) . ' Kbps';
+    }
+    return $bps . ' bps';
+}
+
+function epon_format_bytes(?int $bytes): string
+{
+    if ($bytes === null) {
+        return '—';
+    }
+    if ($bytes >= 1073741824) {
+        return number_format($bytes / 1073741824, 2) . ' GB';
+    }
+    if ($bytes >= 1048576) {
+        return number_format($bytes / 1048576, 1) . ' MB';
+    }
+    if ($bytes >= 1024) {
+        return number_format($bytes / 1024, 1) . ' KB';
+    }
+    return $bytes . ' B';
+}
+
+function eponmanager_ports(): void
+{
+    global $ui;
+    epon_boot_ui(Lang::T('OLT Ports'), 'ports');
+    $pdo = ORM::get_db();
+
+    $olts = $pdo->query('SELECT * FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+    $oltId = (int) ($_GET['olt_id'] ?? ($olts[0]['id'] ?? 0));
+    $ports = [];
+    $portsError = null;
+    $selectedOlt = null;
+
+    foreach ($olts as $o) {
+        if ((int) $o['id'] === $oltId) {
+            $selectedOlt = $o;
+            break;
+        }
+    }
+
+    if (is_array($selectedOlt)) {
+        try {
+            $rawPorts = epon_with_lock($oltId, static function () use ($selectedOlt): array {
+                $driver = epon_driver_for_olt($selectedOlt, true);
+                try {
+                    return $driver->fetchPorts();
+                } finally {
+                    $driver->close();
+                }
+            });
+            foreach ($rawPorts as $p) {
+                $p['rx_rate'] = epon_format_rate($p['rx_bps'] ?? null);
+                $p['tx_rate'] = epon_format_rate($p['tx_bps'] ?? null);
+                $p['rx_total'] = epon_format_bytes($p['rx_bytes'] ?? null);
+                $p['tx_total'] = epon_format_bytes($p['tx_bytes'] ?? null);
+                $p['errors_total'] = (int) ($p['input_errors'] ?? 0) + (int) ($p['output_errors'] ?? 0) + (int) ($p['crc_errors'] ?? 0);
+                $ports[] = $p;
+            }
+        } catch (Throwable $e) {
+            $portsError = $e->getMessage();
+        }
+    }
+
+    $ui->assign('olts', $olts);
+    $ui->assign('olt_filter', $oltId);
+    $ui->assign('selected_olt', $selectedOlt);
+    $ui->assign('ports', $ports);
+    $ui->assign('ports_error', $portsError);
+    epon_render('ports.tpl');
+}
+
 function eponmanager_settings(): void
 {
     global $ui;
@@ -3157,6 +3351,7 @@ if (function_exists('register_menu')) {
         'eponmanager_onus',
         'eponmanager_onu',
         'eponmanager_isps',
+        'eponmanager_ports',
         'eponmanager_alerts',
         'eponmanager_logs',
         'eponmanager_sync',

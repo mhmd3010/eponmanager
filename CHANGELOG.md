@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- Added a **Ports** page (`eponmanager_ports`) to view live PON and uplink/SFP port status, description, speed, live Rx/Tx rate, total Rx/Tx bytes, and error counts from the OLT.
+
+### Changed
+- On **ONU Detail**, moved **Reboot ONU** into the **Optical Diagnostics** header and **Clear MAC** into the **Connected Devices** header, keeping **Support Actions** focused on **VLAN** and **Description**.
+
 ## [1.2.5] - 2026-12-22
 
 ### Changed

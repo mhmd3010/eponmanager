@@ -58,7 +58,21 @@
         </div>
 
         <div class="box box-info">
-            <div class="box-header with-border"><h3 class="box-title">{Lang::T('Optical Diagnostics')}</h3></div>
+            <div class="box-header with-border">
+                <h3 class="box-title">{Lang::T('Optical Diagnostics')}</h3>
+                {if $epon_can_debug}
+                    <div class="box-tools pull-right">
+                        <form method="post" action="{$_url}plugin/eponmanager_onu" style="display:inline">
+                            <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                            <input type="hidden" name="id" value="{$onu.id}">
+                            <input type="hidden" name="action" value="reboot_onu">
+                            <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Reboot this ONU? The customer will disconnect briefly.');">
+                                <i class="fa fa-power-off" aria-hidden="true"></i> {Lang::T('Reboot ONU')}
+                            </button>
+                        </form>
+                    </div>
+                {/if}
+            </div>
             <div class="box-body">
                 <dl class="epon-dl">
                     <dt>{Lang::T('Rx Power')}</dt>
@@ -80,6 +94,18 @@
         <div class="box box-default">
             <div class="box-header with-border">
                 <h3 class="box-title">{Lang::T('Connected Devices')} <small class="epon-num text-muted">({$connected_devices|@count})</small></h3>
+                {if $epon_can_debug}
+                    <div class="box-tools pull-right">
+                        <form method="post" action="{$_url}plugin/eponmanager_onu" style="display:inline">
+                            <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                            <input type="hidden" name="id" value="{$onu.id}">
+                            <input type="hidden" name="action" value="clear_mac">
+                            <button type="submit" class="btn btn-sm btn-default" onclick="return confirm('Clear learned MAC addresses on this ONU?');">
+                                <i class="fa fa-eraser" aria-hidden="true"></i> {Lang::T('Clear MAC')}
+                            </button>
+                        </form>
+                    </div>
+                {/if}
             </div>
             <div class="box-body table-responsive no-padding">
                 <table class="table table-condensed table-hover table-striped epon-table">
@@ -131,7 +157,7 @@
                     </div>
                 </form>
 
-                <form method="post" action="{$_url}plugin/eponmanager_onu" style="margin-block-end:16px">
+                <form method="post" action="{$_url}plugin/eponmanager_onu">
                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
                     <input type="hidden" name="id" value="{$onu.id}">
                     <input type="hidden" name="action" value="update_description">
@@ -143,26 +169,6 @@
                         </span>
                     </div>
                 </form>
-
-                <div class="epon-actions">
-                    <form method="post" action="{$_url}plugin/eponmanager_onu">
-                        <input type="hidden" name="csrf_token" value="{$epon_csrf}">
-                        <input type="hidden" name="id" value="{$onu.id}">
-                        <input type="hidden" name="action" value="clear_mac">
-                        <button type="submit" class="btn btn-default" onclick="return confirm('Clear learned MAC addresses on this ONU?');">
-                            <i class="fa fa-eraser" aria-hidden="true"></i> {Lang::T('Clear MAC')}
-                        </button>
-                    </form>
-
-                    <form method="post" action="{$_url}plugin/eponmanager_onu">
-                        <input type="hidden" name="csrf_token" value="{$epon_csrf}">
-                        <input type="hidden" name="id" value="{$onu.id}">
-                        <input type="hidden" name="action" value="reboot_onu">
-                        <button type="submit" class="btn btn-danger" onclick="return confirm('Reboot this ONU? The customer will disconnect briefly.');">
-                            <i class="fa fa-power-off" aria-hidden="true"></i> {Lang::T('Reboot ONU')}
-                        </button>
-                    </form>
-                </div>
             </div>
         </div>
         {/if}

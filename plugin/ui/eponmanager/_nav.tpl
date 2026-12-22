@@ -314,6 +314,9 @@
                 <a href="{$_url}plugin/eponmanager_isps" class="btn btn-sm {if $epon_tab eq 'isps'}btn-primary{else}btn-default{/if}">
                     <i class="fa fa-tags" aria-hidden="true"></i> {Lang::T('VLANs')}
                 </a>
+                <a href="{$_url}plugin/eponmanager_ports" class="btn btn-sm {if $epon_tab eq 'ports'}btn-primary{else}btn-default{/if}">
+                    <i class="fa fa-plug" aria-hidden="true"></i> {Lang::T('Ports')}
+                </a>
                 <a href="{$_url}plugin/eponmanager_logs" class="btn btn-sm {if $epon_tab eq 'logs'}btn-primary{else}btn-default{/if}">
                     <i class="fa fa-list-alt" aria-hidden="true"></i> {Lang::T('Logs')}
                 </a>
