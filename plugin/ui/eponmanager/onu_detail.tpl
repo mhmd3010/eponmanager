@@ -26,40 +26,48 @@
                     </a>
                 </div>
             </div>
-            <div class="box-body">
-                <dl class="epon-dl">
-                    <dt>{Lang::T('Status')}</dt>
-                    <dd>
-                        {if $onu.status eq 'online'}
-                            <span class="label label-success">Online</span>
-                        {else}
-                            <span class="label label-danger">Offline</span>
-                        {/if}
-                    </dd>
-                    <dt>{Lang::T('ONU MAC')}</dt>
-                    <dd class="epon-mono">
-                        {$onu.mac|escape}
-                        <button type="button" class="btn btn-xs btn-default epon-copy-mac" data-mac="{$onu.mac|escape}" title="{Lang::T('Copy MAC')}" style="margin-inline-start:4px;">
-                            <i class="fa fa-copy" aria-hidden="true"></i>
-                        </button>
-                    </dd>
-                    <dt>{Lang::T('Description')}</dt><dd>{$onu.description|default:'—'|escape}</dd>
-                    <dt>{Lang::T('Vendor / Model')}</dt><dd>{$onu.vendor|default:'—'|escape} {$onu.model|default:''|escape} {if $onu.type}({$onu.type|escape}){/if}</dd>
-                    <dt>{Lang::T('FW / HW')}</dt><dd class="epon-num">{$onu.sw_ver|default:'—'|escape} / {$onu.hw_ver|default:'—'|escape}</dd>
-                    <dt>{Lang::T('Distance')}</dt><dd class="epon-num">{$onu.distance_m} m</dd>
-                    <dt>{Lang::T('Uptime')}</dt><dd class="epon-num">{$onu.uptime_human}</dd>
-                    <dt>{Lang::T('Last Offline')}</dt><dd class="epon-num">{$onu.last_dereg_at|default:'—'} {if $onu.last_dereg_reason}({$onu.last_dereg_reason|escape}){/if}</dd>
-                    <dt>{Lang::T('Current VLAN')}</dt>
-                    <dd class="epon-num">
-                        {if $onu.vlan_mode eq 'transparent'}
-                            <span class="label label-info">{if $vlan_name}{$vlan_name|escape} {/if}Transparent</span>
-                        {elseif $onu.vlan_mode eq 'tag'}
-                            <span class="label label-primary">{if $vlan_name}{$vlan_name|escape} {/if}{$onu.pvid} Pri {$onu.pri|default:0} Tag</span>
-                        {else}
-                            <span class="text-muted">—</span>
-                        {/if}
-                    </dd>
-                </dl>
+            <div class="box-body no-padding">
+                <table class="table table-condensed table-striped" style="margin:0; width:100%; table-layout:fixed;">
+                    <tbody>
+                        <tr>
+                            <th style="width:110px; border-top:0">{Lang::T('Status')}</th>
+                            <td class="text-right" style="border-top:0; white-space:normal; overflow-wrap:anywhere;">
+                                {if $onu.status eq 'online'}
+                                    <span class="label label-success">Online</span>
+                                {else}
+                                    <span class="label label-danger">Offline</span>
+                                {/if}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>{Lang::T('ONU MAC')}</th>
+                            <td class="text-right epon-mono" style="white-space:normal; overflow-wrap:anywhere;">
+                                {$onu.mac|escape}
+                                <button type="button" class="btn btn-xs btn-default epon-copy-mac" data-mac="{$onu.mac|escape}" title="{Lang::T('Copy MAC')}" style="margin-inline-start:4px;">
+                                    <i class="fa fa-copy" aria-hidden="true"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr><th>{Lang::T('Description')}</th><td class="text-right" style="white-space:normal; overflow-wrap:anywhere;">{$onu.description|default:'—'|escape}</td></tr>
+                        <tr><th>{Lang::T('Vendor / Model')}</th><td class="text-right" style="white-space:normal; overflow-wrap:anywhere;">{$onu.vendor|default:'—'|escape} {$onu.model|default:''|escape} {if $onu.type}({$onu.type|escape}){/if}</td></tr>
+                        <tr><th>{Lang::T('FW / HW')}</th><td class="text-right epon-num" style="white-space:normal; overflow-wrap:anywhere;">{$onu.sw_ver|default:'—'|escape} / {$onu.hw_ver|default:'—'|escape}</td></tr>
+                        <tr><th>{Lang::T('Distance')}</th><td class="text-right epon-num" style="white-space:normal;">{$onu.distance_m} m</td></tr>
+                        <tr><th>{Lang::T('Uptime')}</th><td class="text-right epon-num" style="white-space:normal;">{$onu.uptime_human}</td></tr>
+                        <tr><th>{Lang::T('Last Offline')}</th><td class="text-right epon-num" style="white-space:normal; overflow-wrap:anywhere;">{$onu.last_dereg_at|default:'—'} {if $onu.last_dereg_reason}({$onu.last_dereg_reason|escape}){/if}</td></tr>
+                        <tr>
+                            <th>{Lang::T('Current VLAN')}</th>
+                            <td class="text-right epon-num" style="white-space:normal; overflow-wrap:anywhere;">
+                                {if $onu.vlan_mode eq 'transparent'}
+                                    <span class="label label-info">{if $vlan_name}{$vlan_name|escape} {/if}Transparent</span>
+                                {elseif $onu.vlan_mode eq 'tag'}
+                                    <span class="label label-primary">{if $vlan_name}{$vlan_name|escape} {/if}{$onu.pvid} Pri {$onu.pri|default:0} Tag</span>
+                                {else}
+                                    <span class="text-muted">—</span>
+                                {/if}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -79,21 +87,25 @@
                     </div>
                 {/if}
             </div>
-            <div class="box-body">
-                <dl class="epon-dl">
-                    <dt>{Lang::T('Rx Power')}</dt>
-                    <dd class="epon-num">
-                        {if $onu.rx_dbm !== null}
-                            <strong class="{if $onu.signal.color eq 'green'}text-green{elseif $onu.signal.color eq 'yellow'}text-yellow{elseif $onu.signal.color eq 'red'}text-red{else}text-muted{/if}">
-                                {$onu.rx_dbm} dBm
-                            </strong>
-                        {else}—{/if}
-                    </dd>
-                    <dt>{Lang::T('Tx Power')}</dt><dd class="epon-num">{if $onu.tx_dbm !== null}{$onu.tx_dbm} dBm{else}—{/if}</dd>
-                    <dt>{Lang::T('Temperature')}</dt><dd class="epon-num">{if $onu.temp_c !== null}{$onu.temp_c} °C{else}—{/if}</dd>
-                    <dt>{Lang::T('Voltage')}</dt><dd class="epon-num">{if $onu.volt_v !== null}{$onu.volt_v} V{else}—{/if}</dd>
-                    <dt>{Lang::T('TX Bias')}</dt><dd class="epon-num">{if $onu.bias_ma !== null}{$onu.bias_ma} mA{else}—{/if}</dd>
-                </dl>
+            <div class="box-body no-padding">
+                <table class="table table-condensed table-striped" style="margin:0; width:100%; table-layout:fixed;">
+                    <tbody>
+                        <tr>
+                            <th style="width:110px; border-top:0">{Lang::T('Rx Power')}</th>
+                            <td class="text-right epon-num" style="border-top:0; white-space:normal;">
+                                {if $onu.rx_dbm !== null}
+                                    <strong class="{if $onu.signal.color eq 'green'}text-green{elseif $onu.signal.color eq 'yellow'}text-yellow{elseif $onu.signal.color eq 'red'}text-red{else}text-muted{/if}">
+                                        {$onu.rx_dbm} dBm
+                                    </strong>
+                                {else}—{/if}
+                            </td>
+                        </tr>
+                        <tr><th>{Lang::T('Tx Power')}</th><td class="text-right epon-num" style="white-space:normal;">{if $onu.tx_dbm !== null}{$onu.tx_dbm} dBm{else}—{/if}</td></tr>
+                        <tr><th>{Lang::T('Temperature')}</th><td class="text-right epon-num" style="white-space:normal;">{if $onu.temp_c !== null}{$onu.temp_c} °C{else}—{/if}</td></tr>
+                        <tr><th>{Lang::T('Voltage')}</th><td class="text-right epon-num" style="white-space:normal;">{if $onu.volt_v !== null}{$onu.volt_v} V{else}—{/if}</td></tr>
+                        <tr><th>{Lang::T('TX Bias')}</th><td class="text-right epon-num" style="white-space:normal;">{if $onu.bias_ma !== null}{$onu.bias_ma} mA{else}—{/if}</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
