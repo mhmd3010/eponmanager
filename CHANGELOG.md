@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.6.6] - 2026-12-22
+
+### Changed
+- Update link in **Settings** now opens **CHANGELOG.md** (**View Changelog**) instead of GitHub Releases.
+
 ## [1.6.5] - 2026-12-22
 
 ### Changed

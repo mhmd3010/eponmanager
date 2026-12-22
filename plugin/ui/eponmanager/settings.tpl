@@ -30,7 +30,7 @@
                 </a>
                 {if $update_info.available}
                     <a href="{$update_info.url}" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">
-                        <i class="fa fa-external-link" aria-hidden="true"></i> {Lang::T('View Release')}
+                        <i class="fa fa-external-link" aria-hidden="true"></i> {Lang::T('View Changelog')}
                     </a>
                 {/if}
             </div>

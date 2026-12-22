@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.6.5');
+define('EPON_MANAGER_VERSION', '1.6.6');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -542,7 +542,7 @@ function epon_check_update(bool $force = false): array
         'latest' => $latest !== '' ? $latest : EPON_MANAGER_VERSION,
         'available' => $available,
         'checked_at' => $checkedAt > 0 ? date('Y-m-d H:i', $checkedAt) : 'Never',
-        'url' => 'https://github.com/' . EPON_GITHUB_REPO . '/releases',
+        'url' => 'https://github.com/' . EPON_GITHUB_REPO . '/blob/master/CHANGELOG.md',
     ];
 }
 
