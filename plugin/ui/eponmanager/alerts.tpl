@@ -4,7 +4,18 @@
 <div class="box box-warning">
     <div class="box-header with-border">
         <h3 class="box-title">{if $show_all}{Lang::T('All Alerts')}{else}{Lang::T('Open Alerts')}{/if}</h3>
-        <div class="box-tools pull-right">
+        <div class="box-tools pull-right" style="display:flex; gap:6px; align-items:center;">
+            <form method="get" action="{$_url}plugin/eponmanager_alerts" style="display:inline-flex; gap:6px; align-items:center;">
+                <input type="hidden" name="_route" value="plugin/eponmanager_alerts">
+                {if $show_all}<input type="hidden" name="all" value="1">{/if}
+                <label for="alert-severity" class="sr-only">{Lang::T('Severity')}</label>
+                <select id="alert-severity" name="severity" class="form-control input-sm" onchange="this.form.submit()">
+                    <option value="">{Lang::T('All Severities')}</option>
+                    <option value="critical" {if $severity_filter eq 'critical'}selected{/if}>{Lang::T('Critical')}</option>
+                    <option value="warning" {if $severity_filter eq 'warning'}selected{/if}>{Lang::T('Warning')}</option>
+                    <option value="info" {if $severity_filter eq 'info'}selected{/if}>{Lang::T('Info')}</option>
+                </select>
+            </form>
             {if $epon_can_debug && $events && !$show_all}
                 <form method="post" action="{$_url}plugin/eponmanager_alerts" style="display:inline">
                     <input type="hidden" name="csrf_token" value="{$epon_csrf}">
@@ -15,9 +26,9 @@
                 </form>
             {/if}
             {if $show_all}
-                <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-xs btn-default">{Lang::T('Open Only')}</a>
+                <a href="{$_url}plugin/eponmanager_alerts{if $severity_filter}&severity={$severity_filter}{/if}" class="btn btn-xs btn-default">{Lang::T('Open Only')}</a>
             {else}
-                <a href="{$_url}plugin/eponmanager_alerts&all=1" class="btn btn-xs btn-default">{Lang::T('Show Resolved')}</a>
+                <a href="{$_url}plugin/eponmanager_alerts&all=1{if $severity_filter}&severity={$severity_filter}{/if}" class="btn btn-xs btn-default">{Lang::T('Show Resolved')}</a>
             {/if}
         </div>
     </div>

@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.3.6');
+define('EPON_MANAGER_VERSION', '1.3.7');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -3215,19 +3215,40 @@ function eponmanager_alerts(): void
     }
 
     $showAll = isset($_GET['all']) && $_GET['all'] === '1';
-    $where = $showAll ? '1=1' : 'e.resolved_at IS NULL';
-    $totalEvents = (int) $pdo->query("SELECT COUNT(*) FROM tbl_epon_events e WHERE {$where}")->fetchColumn();
-    $pg = epon_paginate($totalEvents, ['all' => $showAll ? '1' : null]);
-    $events = $pdo->query(
+    $severity = (string) ($_GET['severity'] ?? '');
+    if (!in_array($severity, ['critical', 'warning', 'info'], true)) {
+        $severity = '';
+    }
+
+    $whereParts = [$showAll ? '1=1' : 'e.resolved_at IS NULL'];
+    $params = [];
+    if ($severity !== '') {
+        $whereParts[] = 'e.severity = ?';
+        $params[] = $severity;
+    }
+    $whereSql = implode(' AND ', $whereParts);
+
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM tbl_epon_events e WHERE {$whereSql}");
+    $countStmt->execute($params);
+    $totalEvents = (int) $countStmt->fetchColumn();
+
+    $pg = epon_paginate($totalEvents, [
+        'all' => $showAll ? '1' : null,
+        'severity' => $severity !== '' ? $severity : null,
+    ]);
+    $eventsStmt = $pdo->prepare(
         "SELECT e.*, l.name AS olt_name
          FROM tbl_epon_events e
          LEFT JOIN tbl_epon_olts l ON l.id = e.olt_id
-         WHERE {$where}
+         WHERE {$whereSql}
          ORDER BY e.ts DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
-    )->fetchAll(PDO::FETCH_ASSOC);
+    );
+    $eventsStmt->execute($params);
+    $events = $eventsStmt->fetchAll(PDO::FETCH_ASSOC);
 
     $ui->assign('events', $events);
     $ui->assign('show_all', $showAll);
+    $ui->assign('severity_filter', $severity);
     epon_assign_pagination('plugin/eponmanager_alerts', $pg, count($events));
     epon_render('alerts.tpl');
 }

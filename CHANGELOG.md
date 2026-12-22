@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.3.7] - 2026-12-22
+
+### Added
+- Added a severity filter dropdown (`All Severities`, `Critical`, `Warning`, `Info`) on the **Alerts** page, preserved across **Open/Resolved** toggle and pagination.
+
 ## [1.3.6] - 2026-12-22
 
 ### Fixed
