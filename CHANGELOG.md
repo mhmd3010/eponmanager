@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.7.1] - 2026-12-24
+
+### Fixed
+- Fixed live ONU search failing (`Search failed.`) caused by `function_exists('Admin')` instead of `class_exists('Admin')` in `epon_require_user_json()`.
+
 ## [1.7.0] - 2026-12-22
 
 ### Security & Cleanup

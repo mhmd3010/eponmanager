@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.7.0');
+define('EPON_MANAGER_VERSION', '1.7.1');
 define('EPON_DB_VERSION', 2);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -696,14 +696,17 @@ function epon_require_user_json(): array
     if (function_exists('_admin')) {
         _admin();
     }
-    $admin = function_exists('Admin') ? Admin::_info() : ($_SESSION['admin'] ?? null);
+    $adminObj = class_exists('Admin') ? Admin::_info() : ($_SESSION['admin'] ?? null);
+    $admin = (is_object($adminObj) && method_exists($adminObj, 'as_array'))
+        ? $adminObj->as_array()
+        : (is_array($adminObj) ? $adminObj : []);
     if (!epon_can_view($admin)) {
         header('Content-Type: application/json; charset=utf-8');
         http_response_code(403);
         echo json_encode(['ok' => false, 'error' => 'Forbidden']);
         exit;
     }
-    return is_array($admin) ? $admin : (array) $admin;
+    return $admin;
 }
 
 function epon_client_ip(): string
