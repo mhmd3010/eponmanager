@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **Simple OLT**.
 
+## [2.0.3] - 2026-12-26
+
+### Fixed
+- Escaped the **Check for Updates** toast message with `simpleolt_toast_text()` to prevent a JS `SyntaxError` on apostrophes in Legacy's `header.tpl`.
+
 ## [2.0.2] - 2026-12-26
 
 ### Changed

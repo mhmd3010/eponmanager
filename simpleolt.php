@@ -15,7 +15,7 @@ if (defined('SIMPLEOLT_VERSION')) {
     return;
 }
 
-define('SIMPLEOLT_VERSION', '2.0.2');
+define('SIMPLEOLT_VERSION', '2.0.3');
 define('SIMPLEOLT_DB_VERSION', 4);
 define('SIMPLEOLT_PER_PAGE', 10);
 define('SIMPLEOLT_PLUGIN_DIR', __DIR__);
@@ -3832,7 +3832,7 @@ function simpleolt_update_check(): void
     $msg = $info['available']
         ? "Update available: v{$info['latest']} (current v{$info['current']})."
         : "You're on the latest version (v{$info['current']}).";
-    r2(simpleolt_url('plugin/simpleolt_settings'), 's', $msg);
+    r2(simpleolt_url('plugin/simpleolt_settings'), 's', simpleolt_toast_text($msg));
 }
 
 // ============================================================================
