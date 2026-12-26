@@ -7,7 +7,7 @@
 <h1 align="center">Simple OLT</h1>
 
 <p align="center">
-  <strong>EPON OLT &amp; ONU Management Plugin for PHPNuxBill Legacy</strong>
+  <strong>OLT &amp; ONU Management Plugin for PHPNuxBill Legacy</strong>
 </p>
 
 <p align="center">
@@ -23,15 +23,21 @@
 - **Dashboard:** ONU totals, OLT status, critical alerts, and **Info** modal with per-PON counts.
 - **Instant Search:** Search button on every page for ONU MAC, router MAC, or description.
 - **ONU Detail:** Live optical signal, VLAN, connected devices (MAC + VLAN), edit description, change VLAN (with typed confirmation), clear MAC, and reboot ONU.
-- **Ports:** Live inline-SVG faceplate for PON and uplink/SFP ports with detail modal and refresh.
+- **Ports:** Live inline-SVG faceplate for PON and uplink/SFP ports with inline details, live refresh, and traffic history chart (`24h / 7d / 30d`).
 - **VLANs:** Pull VLANs directly from the OLT (`show vlan`).
 - **Alerts & Telegram:** Transition-based offline/online alerts for OLTs and ports with Telegram notifications via PHPNuxBill.
 
 ---
 
+## Compatibility
+
+Built and tested on **VSOL** OLTs, and supports other architectures (**EPON, GPON, XPON, etc.**) that use a **Cisco IOS-style command interface** (Telnet).
+
+---
+
 ## Install
 
-Paste `https://github.com/mhmd3010/simpleolt` into **Plugin Manager** (or upload the ZIP).
+Install from the **official Plugin Manager** in PHPNuxBill, or download the release **ZIP** and upload it in **Plugin Manager**.
 
 Tables are created automatically when you open the plugin. Copy the cron command from **Simple OLT → Settings**.
 
