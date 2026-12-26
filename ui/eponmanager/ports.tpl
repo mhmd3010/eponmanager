@@ -109,48 +109,113 @@
     {/if}
 </div>
 
-<div class="modal fade" id="epon-port-modal" tabindex="-1" role="dialog" aria-labelledby="epon-port-modal-title">
-    <div class="modal-dialog" role="document" style="max-width:460px; width:auto; margin:16px auto;">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title epon-mono" id="epon-port-modal-title">{Lang::T('Port Details')}</h4>
+<div id="epon-port-panel" style="display:none;">
+    <div class="row">
+        <div class="col-md-5">
+            <div class="box box-default">
+                <div class="box-header with-border">
+                    <h3 class="box-title epon-mono" id="epon-port-panel-title">{Lang::T('Port Details')}</h3>
+                    <div class="box-tools pull-right">
+                        <button type="button" class="btn btn-xs btn-primary epon-btn-icon" id="epon-port-refresh-btn">
+                            <i class="fa fa-refresh" aria-hidden="true"></i>{Lang::T('Refresh')}
+                        </button>
+                        <button type="button" class="btn btn-xs btn-default" id="epon-port-close-btn" aria-label="{Lang::T('Close')}">
+                            &times;
+                        </button>
+                    </div>
+                </div>
+                <div class="box-body" id="epon-port-panel-body"></div>
             </div>
-            <div class="modal-body" id="epon-port-modal-body"></div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-sm btn-primary epon-btn-icon" id="epon-port-refresh-btn">
-                    <i class="fa fa-refresh" aria-hidden="true"></i>{Lang::T('Refresh')}
-                </button>
-                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal">{Lang::T('Close')}</button>
+        </div>
+
+        <div class="col-md-7">
+            <div class="box box-default">
+                <div class="box-header with-border">
+                    <h3 class="box-title">{Lang::T('Traffic History')}</h3>
+                    <div class="box-tools pull-right">
+                        <div class="btn-group btn-group-xs" id="epon-hist-ranges" role="group" aria-label="{Lang::T('Range')}">
+                            <button type="button" class="btn btn-primary" data-range="24h">24h</button>
+                            <button type="button" class="btn btn-default" data-range="7d">7d</button>
+                            <button type="button" class="btn btn-default" data-range="30d">30d</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="box-body">
+                    <div class="row text-center" style="margin-bottom:10px;">
+                        <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
+                            <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
+                                <small class="text-muted">Avg RX</small><br>
+                                <strong class="epon-num text-success" id="epon-hist-avg-rx" style="font-size:12px; white-space:nowrap;">—</strong>
+                            </div>
+                        </div>
+                        <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
+                            <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
+                                <small class="text-muted">Peak RX</small><br>
+                                <strong class="epon-num text-success" id="epon-hist-peak-rx" style="font-size:12px; white-space:nowrap;">—</strong>
+                            </div>
+                        </div>
+                        <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
+                            <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
+                                <small class="text-muted">Avg TX</small><br>
+                                <strong class="epon-num text-primary" id="epon-hist-avg-tx" style="font-size:12px; white-space:nowrap;">—</strong>
+                            </div>
+                        </div>
+                        <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
+                            <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
+                                <small class="text-muted">Peak TX</small><br>
+                                <strong class="epon-num text-primary" id="epon-hist-peak-tx" style="font-size:12px; white-space:nowrap;">—</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="epon-hist-chart-wrap" style="position:relative; width:100%; overflow:hidden;">
+                        <svg id="epon-hist-svg" viewBox="0 0 800 240" style="width:100%; height:auto; display:block;" role="img" aria-label="Traffic rate chart"></svg>
+                        <div id="epon-hist-tip" style="display:none; position:absolute; pointer-events:none; background:rgba(30,41,59,0.94); color:#fff; padding:6px 9px; border-radius:4px; font-size:12px; line-height:1.4; white-space:nowrap; z-index:5;"></div>
+                    </div>
+                    <p class="text-right text-muted" style="margin:6px 0 0; font-size:12px;" id="epon-hist-legend"></p>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
 {literal}
+<style>
+.epon-fp-port.is-selected {
+    outline: 2px solid #3c8dbc;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+</style>
 <script>
 (function () {
     var portsJsonUrl = '{/literal}{$_url}{literal}plugin/eponmanager_ports&format=json';
+    var histJsonUrl = '{/literal}{$_url}{literal}plugin/eponmanager_ports&format=history';
+    var panel = document.getElementById('epon-port-panel');
     var refreshBtn = document.getElementById('epon-port-refresh-btn');
-    var currentOltId = document.getElementById('ports-olt-select') ? document.getElementById('ports-olt-select').value : '';
+    var closeBtn = document.getElementById('epon-port-close-btn');
+    var oltSelect = document.getElementById('ports-olt-select');
+    var currentOltId = oltSelect ? oltSelect.value : '';
     var currentPortName = '';
+    var currentRange = '24h';
     var currentBtnEl = null;
+    var histPoints = [];
 
     function esc(v) {
         return String(v == null || v === '' ? '—' : v)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function renderPortModal(p) {
+    function renderPortDetails(p) {
         var isUp = String(p.state || '').toLowerCase() === 'up';
-        var title = document.getElementById('epon-port-modal-title');
-        var body = document.getElementById('epon-port-modal-body');
+        var title = document.getElementById('epon-port-panel-title');
+        var body = document.getElementById('epon-port-panel-body');
         title.textContent = p.port || 'Port';
         var tagged = Array.isArray(p.tagged_vlans) && p.tagged_vlans.length ? p.tagged_vlans.join(', ') : '—';
         var untagged = Array.isArray(p.untagged_vlans) && p.untagged_vlans.length ? p.untagged_vlans.join(', ') : '—';
         body.innerHTML =
-            '<table class="table table-condensed" style="margin:0"><tbody>' +
-            '<tr><th style="width:140px; border-top:0">Type</th><td style="border-top:0">' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</td></tr>' +
+            '<table class="table table-condensed table-striped" style="margin:0"><tbody>' +
+            '<tr><th style="width:136px; border-top:0">Type</th><td style="border-top:0">' + (p.type === 'pon' ? 'PON' : 'Uplink') + '</td></tr>' +
             '<tr><th>Status</th><td><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></td></tr>' +
             '<tr><th>Description</th><td>' + esc(p.description) + '</td></tr>' +
             '<tr><th>Media</th><td>' + esc(p.media) + '</td></tr>' +
@@ -165,18 +230,231 @@
             '</tbody></table>';
     }
 
+    function fmtRate(bps) {
+        if (bps === null || bps === undefined) return '—';
+        if (bps >= 1e9) return (bps / 1e9).toFixed(2) + ' Gbps';
+        if (bps >= 1e6) return (bps / 1e6).toFixed(2) + ' Mbps';
+        if (bps >= 1e3) return (bps / 1e3).toFixed(1) + ' Kbps';
+        return Math.round(bps) + ' bps';
+    }
+
+    function svgEl(tag, attrs, text) {
+        var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        if (attrs) {
+            for (var k in attrs) node.setAttribute(k, attrs[k]);
+        }
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function fmtTick(unixSec, range) {
+        var d = new Date(unixSec * 1000);
+        var pad = function (x) { return x < 10 ? '0' + x : String(x); };
+        if (range === '24h') return pad(d.getHours()) + ':' + pad(d.getMinutes());
+        return pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function renderChart(points, stats, winStart, winEnd, range) {
+        histPoints = points || [];
+        document.getElementById('epon-hist-avg-rx').textContent = (stats && stats.avg_rx) || '—';
+        document.getElementById('epon-hist-peak-rx').textContent = (stats && stats.peak_rx) || '—';
+        document.getElementById('epon-hist-avg-tx').textContent = (stats && stats.avg_tx) || '—';
+        document.getElementById('epon-hist-peak-tx').textContent = (stats && stats.peak_tx) || '—';
+
+        var svg = document.getElementById('epon-hist-svg');
+        var tip = document.getElementById('epon-hist-tip');
+        var wrap = document.getElementById('epon-hist-chart-wrap');
+        var legend = document.getElementById('epon-hist-legend');
+        svg.textContent = '';
+        tip.style.display = 'none';
+
+        var W = 800, H = 240;
+        var padL = 82, padR = 22, padT = 16, padB = 32;
+        var plotW = W - padL - padR, plotH = H - padT - padB;
+
+        var valid = histPoints.filter(function (p) { return p.rx_bps !== null || p.tx_bps !== null; });
+        if (!valid.length) {
+            legend.textContent = '';
+            svg.appendChild(svgEl('text', {
+                x: W / 2, y: H / 2, 'text-anchor': 'middle', fill: '#777', 'font-size': 14
+            }, 'No traffic history samples yet.'));
+            return;
+        }
+
+        legend.textContent = 'Samples: ' + ((stats && stats.count) || histPoints.length) + '  |  Green: RX  Blue: TX';
+
+        var maxV = 1000;
+        for (var i = 0; i < histPoints.length; i++) {
+            if (histPoints[i].rx_bps !== null && histPoints[i].rx_bps > maxV) maxV = histPoints[i].rx_bps;
+            if (histPoints[i].tx_bps !== null && histPoints[i].tx_bps > maxV) maxV = histPoints[i].tx_bps;
+        }
+        maxV *= 1.12;
+
+        var n = histPoints.length;
+        var wStart = (typeof winStart === 'number' && typeof winEnd === 'number' && winEnd > winStart) ? winStart : histPoints[0].t;
+        var wEnd = (typeof winStart === 'number' && typeof winEnd === 'number' && winEnd > winStart) ? winEnd : histPoints[n - 1].t;
+        var span = Math.max(1, wEnd - wStart);
+        var xAt = function (idx) {
+            var t = histPoints[idx].t;
+            return padL + Math.max(0, Math.min(1, (t - wStart) / span)) * plotW;
+        };
+        var yAt = function (v) { return padT + plotH - (v / maxV) * plotH; };
+
+        for (var g = 0; g <= 4; g++) {
+            var val = (maxV / 4) * g;
+            var gy = yAt(val);
+            svg.appendChild(svgEl('line', { x1: padL, y1: gy, x2: W - padR, y2: gy, stroke: '#e5e7eb', 'stroke-width': 1 }));
+            svg.appendChild(svgEl('text', { x: padL - 6, y: gy + 4, 'text-anchor': 'end', fill: '#6b7280', 'font-size': 11 }, fmtRate(val)));
+        }
+
+        var xSteps = 5;
+        for (var s = 0; s <= xSteps; s++) {
+            var tsTick = wStart + (s / xSteps) * span;
+            var txTick = padL + (s / xSteps) * plotW;
+            svg.appendChild(svgEl('text', { x: txTick, y: H - 10, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': 11 }, fmtTick(tsTick, range || currentRange)));
+        }
+
+        function buildPath(key) {
+            var d = '', open = false;
+            for (var i = 0; i < n; i++) {
+                var v = histPoints[i][key];
+                if (v === null || v === undefined) { open = false; continue; }
+                d += (open ? ' L ' : ' M ') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1);
+                open = true;
+            }
+            return d.trim();
+        }
+
+        var rxD = buildPath('rx_bps');
+        var txD = buildPath('tx_bps');
+        if (rxD) svg.appendChild(svgEl('path', { d: rxD, fill: 'none', stroke: '#00a65a', 'stroke-width': 2 }));
+        if (txD) svg.appendChild(svgEl('path', { d: txD, fill: 'none', stroke: '#3c8dbc', 'stroke-width': 2 }));
+
+        var cross = svgEl('line', { x1: 0, y1: padT, x2: 0, y2: padT + plotH, stroke: '#9ca3af', 'stroke-width': 1, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+        var dotRx = svgEl('circle', { r: 4, fill: '#00a65a', stroke: '#fff', 'stroke-width': 1.5, visibility: 'hidden' });
+        var dotTx = svgEl('circle', { r: 4, fill: '#3c8dbc', stroke: '#fff', 'stroke-width': 1.5, visibility: 'hidden' });
+        svg.appendChild(cross);
+        svg.appendChild(dotRx);
+        svg.appendChild(dotTx);
+
+        function showAt(clientX) {
+            var rect = svg.getBoundingClientRect();
+            var sx = ((clientX - rect.left) / rect.width) * W;
+            var idx = 0, bestDist = Infinity;
+            for (var k = 0; k < n; k++) {
+                var d = Math.abs(xAt(k) - sx);
+                if (d < bestDist) { bestDist = d; idx = k; }
+            }
+            var p = histPoints[idx];
+            var cx = xAt(idx);
+            cross.setAttribute('x1', cx);
+            cross.setAttribute('x2', cx);
+            cross.setAttribute('visibility', 'visible');
+
+            if (p.rx_bps !== null) {
+                dotRx.setAttribute('cx', cx);
+                dotRx.setAttribute('cy', yAt(p.rx_bps));
+                dotRx.setAttribute('visibility', 'visible');
+            } else {
+                dotRx.setAttribute('visibility', 'hidden');
+            }
+            if (p.tx_bps !== null) {
+                dotTx.setAttribute('cx', cx);
+                dotTx.setAttribute('cy', yAt(p.tx_bps));
+                dotTx.setAttribute('visibility', 'visible');
+            } else {
+                dotTx.setAttribute('visibility', 'hidden');
+            }
+
+            tip.textContent = '';
+            var tsEl = document.createElement('strong');
+            tsEl.textContent = p.ts;
+            tip.appendChild(tsEl);
+            tip.appendChild(document.createElement('br'));
+            var rxLbl = document.createElement('span');
+            rxLbl.style.color = '#4ade80';
+            rxLbl.textContent = 'RX: ';
+            tip.appendChild(rxLbl);
+            tip.appendChild(document.createTextNode(p.rx_fmt));
+            tip.appendChild(document.createElement('br'));
+            var txLbl = document.createElement('span');
+            txLbl.style.color = '#60a5fa';
+            txLbl.textContent = 'TX: ';
+            tip.appendChild(txLbl);
+            tip.appendChild(document.createTextNode(p.tx_fmt));
+
+            tip.style.display = 'block';
+            var wrapRect = wrap.getBoundingClientRect();
+            var px = (cx / W) * rect.width;
+            var left = px + 12;
+            if (left + tip.offsetWidth > wrapRect.width - 8) left = Math.max(4, px - tip.offsetWidth - 12);
+            tip.style.left = left + 'px';
+            tip.style.top = '10px';
+        }
+
+        function hide() {
+            cross.setAttribute('visibility', 'hidden');
+            dotRx.setAttribute('visibility', 'hidden');
+            dotTx.setAttribute('visibility', 'hidden');
+            tip.style.display = 'none';
+        }
+
+        svg.onmousemove = function (e) { showAt(e.clientX); };
+        svg.ontouchmove = function (e) { if (e.touches[0]) showAt(e.touches[0].clientX); };
+        svg.onmouseleave = hide;
+        svg.ontouchend = hide;
+    }
+
+    function loadHistory() {
+        if (!currentOltId || !currentPortName) return;
+        var svg = document.getElementById('epon-hist-svg');
+        svg.textContent = '';
+        svg.appendChild(svgEl('text', { x: 400, y: 120, 'text-anchor': 'middle', fill: '#777', 'font-size': 13 }, 'Loading…'));
+        fetch(histJsonUrl + '&olt_id=' + encodeURIComponent(currentOltId) + '&port=' + encodeURIComponent(currentPortName) + '&range=' + encodeURIComponent(currentRange))
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res && res.ok) {
+                    renderChart(res.points || [], res.stats || {}, res.window_start, res.window_end, res.range);
+                } else {
+                    renderChart([], {}, null, null, currentRange);
+                }
+            })
+            .catch(function () {
+                renderChart([], {}, null, null, currentRange);
+            });
+    }
+
     document.querySelectorAll('.epon-fp-port[data-port]').forEach(function (btn) {
         btn.addEventListener('click', function () {
+            document.querySelectorAll('.epon-fp-port.is-selected').forEach(function (b) { b.classList.remove('is-selected'); });
+            btn.classList.add('is-selected');
             var p = {};
             try { p = JSON.parse(btn.getAttribute('data-port') || '{}'); } catch (e) {}
             currentPortName = p.port || '';
             currentBtnEl = btn;
-            renderPortModal(p);
-            if (window.jQuery && jQuery.fn.modal) {
-                jQuery('#epon-port-modal').modal('show');
-            }
+            renderPortDetails(p);
+            panel.style.display = '';
+            loadHistory();
+            panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
     });
+
+    document.querySelectorAll('#epon-hist-ranges button[data-range]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            currentRange = btn.getAttribute('data-range') || '24h';
+            document.querySelectorAll('#epon-hist-ranges button[data-range]').forEach(function (b) {
+                b.className = b === btn ? 'btn btn-primary' : 'btn btn-default';
+            });
+            loadHistory();
+        });
+    });
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+            panel.style.display = 'none';
+            document.querySelectorAll('.epon-fp-port.is-selected').forEach(function (b) { b.classList.remove('is-selected'); });
+        });
+    }
 
     if (refreshBtn) {
         refreshBtn.addEventListener('click', function () {
@@ -188,17 +466,18 @@
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
                     if (res && res.ok && res.port) {
-                        renderPortModal(res.port);
+                        renderPortDetails(res.port);
                         if (currentBtnEl) {
                             currentBtnEl.setAttribute('data-port', JSON.stringify(res.port));
                         }
+                        loadHistory();
                     } else {
-                        var body = document.getElementById('epon-port-modal-body');
+                        var body = document.getElementById('epon-port-panel-body');
                         body.innerHTML = '<div class="alert alert-danger" style="margin:0">' + esc((res && res.error) || 'Failed to refresh port.') + '</div>';
                     }
                 })
                 .catch(function () {
-                    var body = document.getElementById('epon-port-modal-body');
+                    var body = document.getElementById('epon-port-panel-body');
                     body.innerHTML = '<div class="alert alert-danger" style="margin:0">Request failed.</div>';
                 })
                 .finally(function () {

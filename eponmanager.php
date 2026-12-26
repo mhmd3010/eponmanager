@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.8.5');
+define('EPON_MANAGER_VERSION', '1.9.0');
 define('EPON_DB_VERSION', 3);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -1853,10 +1853,6 @@ function epon_is_physical_port(string $name): bool
     return preg_match('/^(10GE|XGE|XG|GE|SFP|ETH|EPON|GPON|PON)\s*\d+(?:\/\d+)*$/i', $n) === 1;
 }
 
-function epon_format_source(string $source): string
-{
-    return strtoupper(str_replace('snmp_', 'SNMP ', $source));
-}
 
 function epon_calc_rate_bps(?int $prevBytes, ?int $currBytes, int $elapsedSec, bool $is32Bit = false): ?int
 {
@@ -1876,755 +1872,16 @@ function epon_calc_rate_bps(?int $prevBytes, ?int $currBytes, int $elapsedSec, b
 }
 
 /**
- * Pure-PHP SNMP client (zero extensions, zero Composer).
- * Supports SNMPv3 (USM: noAuthNoPriv, authNoPriv, authPriv with MD5/SHA1 + AES-128-CFB),
- * SNMPv2c, and SNMPv1 over UDP.
+ * Record physical port traffic counters into tbl_epon_port_history using Telnet fetchPorts().
+ * Pass $rawPorts when already fetched to avoid opening a second Telnet session.
+ *
+ * @param ?list<array<string, mixed>> $rawPorts
+ * @return array{ok: bool, source: string, count: int, error: ?string}
  */
-final class EponSnmpClient
-{
-    private const OID_IF_DESCR = '1.3.6.1.2.1.2.2.1.2';
-    private const OID_IF_IN_OCTETS = '1.3.6.1.2.1.2.2.1.10';
-    private const OID_IF_OUT_OCTETS = '1.3.6.1.2.1.2.2.1.16';
-    private const OID_IF_HC_IN_OCTETS = '1.3.6.1.2.1.31.1.1.1.6';
-    private const OID_IF_HC_OUT_OCTETS = '1.3.6.1.2.1.31.1.1.1.10';
-
-    private int $reqId = 1;
-    private int $saltCounter = 1;
-    private string $engineId = '';
-    private int $engineBoots = 0;
-    private int $engineTime = 0;
-
-    /**
-     * @param 'v1'|'v2c'|'v3' $version
-     */
-    public function __construct(
-        private readonly string $host,
-        private readonly int $port = 161,
-        private readonly string $version = 'v2c',
-        private readonly string $community = '',
-        private readonly string $v3User = '',
-        private readonly string $v3AuthProto = 'SHA',
-        private readonly string $v3AuthPass = '',
-        private readonly string $v3PrivProto = 'AES',
-        private readonly string $v3PrivPass = '',
-        private readonly int $timeoutSec = 2,
-    ) {
-        $this->reqId = random_int(1000, 0x3fffffff);
-        $this->saltCounter = random_int(1, 0x7fffffff);
-    }
-
-    /** @return array<string, array{rx_bytes: ?int, tx_bytes: ?int, is_32bit: bool}> */
-    public function fetchPhysicalPortCounters(): array
-    {
-        $names = $this->walk(self::OID_IF_DESCR);
-        if ($names === []) {
-            throw new RuntimeException('No ifDescr entries returned.');
-        }
-
-        $phys = [];
-        foreach ($names as $oid => $val) {
-            if (!is_string($val)) {
-                continue;
-            }
-            $name = epon_extract_port_name($val);
-            if (!epon_is_physical_port($name)) {
-                continue;
-            }
-            $suffix = substr($oid, strlen(self::OID_IF_DESCR) + 1);
-            if ($suffix !== '' && ctype_digit($suffix)) {
-                $phys[$suffix] = $name;
-            }
-        }
-        if ($phys === []) {
-            return [];
-        }
-
-        $is32Bit = false;
-        $inMap = $this->walk(self::OID_IF_HC_IN_OCTETS);
-        $outMap = $this->walk(self::OID_IF_HC_OUT_OCTETS);
-        $inBase = self::OID_IF_HC_IN_OCTETS;
-        $outBase = self::OID_IF_HC_OUT_OCTETS;
-
-        if ($inMap === [] || $outMap === []) {
-            $is32Bit = true;
-            $inBase = self::OID_IF_IN_OCTETS;
-            $outBase = self::OID_IF_OUT_OCTETS;
-            $inMap = $this->walk($inBase);
-            $outMap = $this->walk($outBase);
-        }
-
-        $result = [];
-        foreach ($phys as $idx => $portName) {
-            $rx = $inMap[$inBase . '.' . $idx] ?? null;
-            $tx = $outMap[$outBase . '.' . $idx] ?? null;
-            $result[$portName] = [
-                'rx_bytes' => is_int($rx) ? $rx : (is_string($rx) && ctype_digit($rx) ? (int) $rx : null),
-                'tx_bytes' => is_int($tx) ? $tx : (is_string($tx) && ctype_digit($tx) ? (int) $tx : null),
-                'is_32bit' => $is32Bit,
-            ];
-        }
-        return $result;
-    }
-
-    /** @return array<string, mixed> */
-    public function walk(string $baseOid, int $maxVars = 256): array
-    {
-        if ($this->version === 'v3' && $this->engineId === '') {
-            $this->discoverEngine();
-        }
-
-        $prefix = $baseOid . '.';
-        $currentOid = $baseOid;
-        $out = [];
-        for ($i = 0; $i < $maxVars; $i++) {
-            $varbinds = $this->sendGetNext($currentOid);
-            if ($varbinds === []) {
-                break;
-            }
-            [$oid, $tag, $val] = $varbinds[0];
-            if ($tag === 0x80 || $tag === 0x81 || $tag === 0x82) {
-                break;
-            }
-            if (!str_starts_with($oid, $prefix)) {
-                break;
-            }
-            $out[$oid] = $val;
-            $currentOid = $oid;
-        }
-        return $out;
-    }
-
-    /** @return list<array{0: string, 1: int, 2: mixed}> */
-    private function sendGetNext(string $oid): array
-    {
-        $pdu = self::berTlv(0xA1,
-            self::berInt(++$this->reqId)
-            . self::berInt(0)
-            . self::berInt(0)
-            . self::berSeq(self::berSeq(self::berOid($oid) . "\x05\x00"))
-        );
-
-        if ($this->version === 'v3') {
-            $resp = $this->sendV3($pdu, true);
-        } else {
-            $ver = $this->version === 'v1' ? 0 : 1;
-            $msg = self::berSeq(self::berInt($ver) . self::berOctet($this->community) . $pdu);
-            $raw = $this->udpExchange($msg);
-            $resp = self::parseV1V2Response($raw);
-        }
-
-        return $resp['varbinds'];
-    }
-
-    private function discoverEngine(): void
-    {
-        $emptyPdu = self::berTlv(0xA0,
-            self::berInt(++$this->reqId)
-            . self::berInt(0)
-            . self::berInt(0)
-            . self::berSeq('')
-        );
-        $msgId = random_int(1, 0x3fffffff);
-        $header = self::berSeq(
-            self::berInt($msgId)
-            . self::berInt(65507)
-            . self::berOctet("\x04") // reportable, noAuth, noPriv
-            . self::berInt(3)        // USM
-        );
-        $secParams = self::berSeq(
-            self::berOctet('')
-            . self::berInt(0)
-            . self::berInt(0)
-            . self::berOctet('')
-            . self::berOctet('')
-            . self::berOctet('')
-        );
-        $scopedPdu = self::berSeq(self::berOctet('') . self::berOctet('') . $emptyPdu);
-        $packet = self::berSeq(
-            self::berInt(3)
-            . $header
-            . self::berOctet($secParams)
-            . $scopedPdu
-        );
-
-        $raw = $this->udpExchange($packet);
-        $parsed = $this->parseV3Response($raw, false);
-        if ($parsed['engine_id'] === '') {
-            throw new RuntimeException('SNMPv3 engine discovery failed.');
-        }
-        $this->engineId = $parsed['engine_id'];
-        $this->engineBoots = $parsed['engine_boots'];
-        $this->engineTime = $parsed['engine_time'];
-    }
-
-    /** @return array{engine_id: string, engine_boots: int, engine_time: int, varbinds: list<array{0: string, 1: int, 2: mixed}>} */
-    private function sendV3(string $pdu, bool $allowRetry): array
-    {
-        $hasAuth = $this->v3AuthPass !== '';
-        $privProto = strtoupper($this->v3PrivProto);
-        $hasPriv = $hasAuth && in_array($privProto, ['AES', 'DES'], true) && $this->v3PrivPass !== '';
-        $flags = ($hasAuth ? 1 : 0) | ($hasPriv ? 2 : 0) | 4; // reportable
-
-        $algo = strtoupper($this->v3AuthProto) === 'MD5' ? 'md5' : 'sha1';
-        $authKey = $hasAuth ? self::localizeKey($this->v3AuthPass, $this->engineId, $algo) : '';
-        $privKey = $hasPriv ? substr(self::localizeKey($this->v3PrivPass, $this->engineId, $algo), 0, 16) : '';
-
-        $scopedPdu = self::berSeq(
-            self::berOctet($this->engineId)
-            . self::berOctet('')
-            . $pdu
-        );
-
-        $privParams = '';
-        $msgData = $scopedPdu;
-        if ($hasPriv) {
-            if ($privProto === 'AES') {
-                if (!in_array('aes-128-cfb', openssl_get_cipher_methods(true), true)) {
-                    throw new RuntimeException('OpenSSL aes-128-cfb cipher is unavailable.');
-                }
-                $salt = pack('NN', 0, ++$this->saltCounter);
-                $iv = pack('NN', $this->engineBoots, $this->engineTime) . $salt;
-                $cipher = openssl_encrypt($scopedPdu, 'aes-128-cfb', $privKey, OPENSSL_RAW_DATA, $iv);
-                if ($cipher === false) {
-                    throw new RuntimeException('SNMPv3 AES encryption failed.');
-                }
-            } else {
-                $desKey = substr($privKey, 0, 8);
-                $preIv = substr($privKey, 8, 8);
-                $salt = pack('NN', $this->engineBoots, ++$this->saltCounter);
-                $iv = $preIv ^ $salt;
-                $cipher = self::desCbc($scopedPdu, $desKey, $iv, false);
-            }
-            $privParams = $salt;
-            $msgData = self::berOctet($cipher);
-        }
-
-        $msgId = random_int(1, 0x3fffffff);
-        $header = self::berSeq(
-            self::berInt($msgId)
-            . self::berInt(65507)
-            . self::berOctet(chr($flags))
-            . self::berInt(3)
-        );
-        $authPlaceholder = $hasAuth ? str_repeat("\x00", 12) : '';
-        $secParams = self::berSeq(
-            self::berOctet($this->engineId)
-            . self::berInt($this->engineBoots)
-            . self::berInt($this->engineTime)
-            . self::berOctet($this->v3User)
-            . self::berOctet($authPlaceholder)
-            . self::berOctet($privParams)
-        );
-
-        $packet = self::berSeq(
-            self::berInt(3)
-            . $header
-            . self::berOctet($secParams)
-            . $msgData
-        );
-
-        if ($hasAuth) {
-            $pos = strpos($packet, $authPlaceholder);
-            if ($pos === false) {
-                throw new RuntimeException('SNMPv3 auth placeholder error.');
-            }
-            $mac = substr(hash_hmac($algo, $packet, $authKey, true), 0, 12);
-            $packet = substr_replace($packet, $mac, $pos, 12);
-        }
-
-        $raw = $this->udpExchange($packet);
-        $parsed = $this->parseV3Response($raw, $hasPriv, $privKey);
-
-        if ($parsed['is_report'] && $allowRetry && $parsed['engine_id'] !== '') {
-            $this->engineId = $parsed['engine_id'];
-            $this->engineBoots = $parsed['engine_boots'];
-            $this->engineTime = $parsed['engine_time'];
-            return $this->sendV3($pdu, false);
-        }
-        return $parsed;
-    }
-
-    private function udpExchange(string $packet): string
-    {
-        $target = filter_var($this->host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)
-            ? "udp://[{$this->host}]:{$this->port}"
-            : "udp://{$this->host}:{$this->port}";
-        $errno = 0;
-        $errstr = '';
-        $sock = @stream_socket_client($target, $errno, $errstr, $this->timeoutSec);
-        if (!is_resource($sock)) {
-            throw new RuntimeException("SNMP socket error: {$errstr} ({$errno})");
-        }
-        stream_set_timeout($sock, $this->timeoutSec, 0);
-        try {
-            $written = @fwrite($sock, $packet);
-            if ($written === false || $written === 0) {
-                throw new RuntimeException('SNMP write failed.');
-            }
-            $resp = @fread($sock, 65535);
-            if ($resp === false || $resp === '') {
-                throw new RuntimeException('SNMP timeout.');
-            }
-            return $resp;
-        } finally {
-            fclose($sock);
-        }
-    }
-
-    private static function localizeKey(string $password, string $engineId, string $algo): string
-    {
-        if ($password === '') {
-            return '';
-        }
-        $pLen = strlen($password);
-        $buf = '';
-        $count = 0;
-        while ($count < 1048576) {
-            $chunk = str_repeat($password, (int) ceil(64 / $pLen));
-            $chunk = substr($chunk, 0, min(64, 1048576 - $count));
-            $buf .= $chunk;
-            $count += strlen($chunk);
-        }
-        $ku = hash($algo, $buf, true);
-        return hash($algo, $ku . $engineId . $ku, true);
-    }
-
-    /** @return array{varbinds: list<array{0: string, 1: int, 2: mixed}>} */
-    private static function parseV1V2Response(string $raw): array
-    {
-        $off = 0;
-        [, $msg] = self::berRead($raw, $off);
-        $mOff = 0;
-        self::berRead($msg, $mOff); // version
-        self::berRead($msg, $mOff); // community
-        [$pduTag, $pdu] = self::berRead($msg, $mOff);
-        if ($pduTag !== 0xA2) {
-            throw new RuntimeException('Unexpected SNMP PDU tag.');
-        }
-        return ['varbinds' => self::parsePduVarbinds($pdu)];
-    }
-
-    /** @return array{engine_id: string, engine_boots: int, engine_time: int, is_report: bool, varbinds: list<array{0: string, 1: int, 2: mixed}>} */
-    private function parseV3Response(string $raw, bool $decrypt, string $privKey = ''): array
-    {
-        $off = 0;
-        [, $msg] = self::berRead($raw, $off);
-        $mOff = 0;
-        self::berRead($msg, $mOff); // version (3)
-        self::berRead($msg, $mOff); // globalData
-        [, $secParamsRaw] = self::berRead($msg, $mOff);
-        [$dataTag, $dataVal] = self::berRead($msg, $mOff);
-
-        $sOff = 0;
-        [, $secSeq] = self::berRead($secParamsRaw, $sOff);
-        $spOff = 0;
-        [, $engineId] = self::berRead($secSeq, $spOff);
-        [, $bootsBin] = self::berRead($secSeq, $spOff);
-        [, $timeBin] = self::berRead($secSeq, $spOff);
-        self::berRead($secSeq, $spOff); // userName
-        self::berRead($secSeq, $spOff); // authParams
-        [, $privParams] = self::berRead($secSeq, $spOff);
-
-        $boots = self::decodeInt($bootsBin);
-        $time = self::decodeInt($timeBin);
-
-        if ($decrypt && $dataTag === 0x04) {
-            if (strlen($privParams) !== 8) {
-                throw new RuntimeException('Invalid SNMPv3 priv params.');
-            }
-            if (strtoupper($this->v3PrivProto) === 'DES') {
-                $desKey = substr($privKey, 0, 8);
-                $preIv = substr($privKey, 8, 8);
-                $iv = $preIv ^ $privParams;
-                $plain = self::desCbc($dataVal, $desKey, $iv, true);
-            } else {
-                $iv = pack('NN', $boots, $time) . $privParams;
-                $plain = openssl_decrypt($dataVal, 'aes-128-cfb', $privKey, OPENSSL_RAW_DATA, $iv);
-                if ($plain === false) {
-                    throw new RuntimeException('SNMPv3 AES decryption failed.');
-                }
-            }
-            $pOff = 0;
-            [, $dataVal] = self::berRead($plain, $pOff);
-        }
-
-        $dOff = 0;
-        self::berRead($dataVal, $dOff); // contextEngineID
-        self::berRead($dataVal, $dOff); // contextName
-        [$pduTag, $pdu] = self::berRead($dataVal, $dOff);
-
-        $varbinds = self::parsePduVarbinds($pdu);
-        return [
-            'engine_id' => $engineId,
-            'engine_boots' => $boots,
-            'engine_time' => $time,
-            'is_report' => ($pduTag === 0xA8),
-            'varbinds' => $varbinds,
-        ];
-    }
-
-    /** @return list<array{0: string, 1: int, 2: mixed}> */
-    private static function parsePduVarbinds(string $pdu): array
-    {
-        $off = 0;
-        self::berRead($pdu, $off); // request-id
-        [, $errStatusBin] = self::berRead($pdu, $off);
-        self::berRead($pdu, $off); // error-index
-        [, $vbList] = self::berRead($pdu, $off);
-        $errStatus = self::decodeInt($errStatusBin);
-        if ($errStatus !== 0 && $errStatus !== 2) {
-            throw new RuntimeException("SNMP error status {$errStatus}");
-        }
-
-        $out = [];
-        $vOff = 0;
-        $vLen = strlen($vbList);
-        while ($vOff < $vLen) {
-            [, $vb] = self::berRead($vbList, $vOff);
-            $bOff = 0;
-            [, $oidBin] = self::berRead($vb, $bOff);
-            [$valTag, $valBin] = self::berRead($vb, $bOff);
-            $oid = self::decodeOid($oidBin);
-            $val = match ($valTag) {
-                0x02, 0x41, 0x42, 0x43, 0x46 => self::decodeInt($valBin),
-                0x04 => $valBin,
-                0x06 => self::decodeOid($valBin),
-                default => null,
-            };
-            $out[] = [$oid, $valTag, $val];
-        }
-        return $out;
-    }
-
-    private static function berLen(int $len): string
-    {
-        if ($len < 128) {
-            return chr($len);
-        }
-        $bytes = '';
-        while ($len > 0) {
-            $bytes = chr($len & 0xFF) . $bytes;
-            $len >>= 8;
-        }
-        return chr(0x80 | strlen($bytes)) . $bytes;
-    }
-
-    private static function berTlv(int $tag, string $val): string
-    {
-        return chr($tag) . self::berLen(strlen($val)) . $val;
-    }
-
-    private static function berSeq(string $val): string
-    {
-        return self::berTlv(0x30, $val);
-    }
-
-    private static function berOctet(string $val): string
-    {
-        return self::berTlv(0x04, $val);
-    }
-
-    private static function berInt(int $val): string
-    {
-        if ($val === 0) {
-            return "\x02\x01\x00";
-        }
-        $bytes = '';
-        $tmp = $val;
-        while ($tmp > 0) {
-            $bytes = chr($tmp & 0xFF) . $bytes;
-            $tmp >>= 8;
-        }
-        if ((ord($bytes[0]) & 0x80) !== 0) {
-            $bytes = "\x00" . $bytes;
-        }
-        return self::berTlv(0x02, $bytes);
-    }
-
-    private static function berOid(string $oid): string
-    {
-        $parts = array_map('intval', explode('.', trim($oid, '.')));
-        if (count($parts) < 2) {
-            throw new InvalidArgumentException("Invalid OID: {$oid}");
-        }
-        $bin = chr($parts[0] * 40 + $parts[1]);
-        for ($i = 2, $n = count($parts); $i < $n; $i++) {
-            $v = $parts[$i];
-            if ($v < 128) {
-                $bin .= chr($v);
-                continue;
-            }
-            $enc = chr($v & 0x7F);
-            $v >>= 7;
-            while ($v > 0) {
-                $enc = chr(0x80 | ($v & 0x7F)) . $enc;
-                $v >>= 7;
-            }
-            $bin .= $enc;
-        }
-        return self::berTlv(0x06, $bin);
-    }
-
-    /** @return array{0: int, 1: string} */
-    private static function berRead(string $buf, int &$off): array
-    {
-        $lenBuf = strlen($buf);
-        if ($off >= $lenBuf) {
-            throw new RuntimeException('Truncated BER response.');
-        }
-        $tag = ord($buf[$off++]);
-        $firstLen = ord($buf[$off++]);
-        if (($firstLen & 0x80) === 0) {
-            $len = $firstLen;
-        } else {
-            $numBytes = $firstLen & 0x7F;
-            $len = 0;
-            for ($i = 0; $i < $numBytes; $i++) {
-                $len = ($len << 8) | ord($buf[$off++]);
-            }
-        }
-        if ($off + $len > $lenBuf) {
-            throw new RuntimeException('Malformed BER length.');
-        }
-        $val = substr($buf, $off, $len);
-        $off += $len;
-        return [$tag, $val];
-    }
-
-    private static function decodeInt(string $bin): int
-    {
-        $val = 0;
-        $n = strlen($bin);
-        for ($i = 0; $i < $n; $i++) {
-            $val = ($val << 8) | ord($bin[$i]);
-        }
-        return $val;
-    }
-
-    private static function desCbc(string $data, string $key8, string $iv8, bool $decrypt): string
-    {
-        if (!$decrypt && (strlen($data) % 8) !== 0) {
-            $data .= str_repeat("\x00", 8 - (strlen($data) % 8));
-        }
-        if (in_array('des-cbc', openssl_get_cipher_methods(true), true)) {
-            $res = $decrypt
-                ? openssl_decrypt($data, 'des-cbc', $key8, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $iv8)
-                : openssl_encrypt($data, 'des-cbc', $key8, OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING, $iv8);
-            if ($res !== false) {
-                return $res;
-            }
-        }
-        $subkeys = self::desSubkeys($key8);
-        $out = '';
-        $prev = $iv8;
-        for ($i = 0, $n = strlen($data); $i < $n; $i += 8) {
-            $blk = substr($data, $i, 8);
-            if ($decrypt) {
-                $out .= self::desBlock($blk, $subkeys, true) ^ $prev;
-                $prev = $blk;
-            } else {
-                $enc = self::desBlock($blk ^ $prev, $subkeys, false);
-                $out .= $enc;
-                $prev = $enc;
-            }
-        }
-        return $out;
-    }
-
-    private static function desPermute(string $bits, array $table): string
-    {
-        $out = '';
-        foreach ($table as $pos) {
-            $out .= $bits[$pos - 1];
-        }
-        return $out;
-    }
-
-    private static function desBits(string $bytes): string
-    {
-        $out = '';
-        for ($i = 0, $n = strlen($bytes); $i < $n; $i++) {
-            $out .= str_pad(decbin(ord($bytes[$i])), 8, '0', STR_PAD_LEFT);
-        }
-        return $out;
-    }
-
-    private static function desBytes(string $bits): string
-    {
-        $out = '';
-        for ($i = 0, $n = strlen($bits); $i < $n; $i += 8) {
-            $out .= chr((int) bindec(substr($bits, $i, 8)));
-        }
-        return $out;
-    }
-
-    /** @return list<string> */
-    private static function desSubkeys(string $key8): array
-    {
-        static $pc1 = [
-            57,49,41,33,25,17,9,1,58,50,42,34,26,18,10,2,59,51,43,35,27,19,11,3,60,52,44,36,
-            63,55,47,39,31,23,15,7,62,54,46,38,30,22,14,6,61,53,45,37,29,21,13,5,28,20,12,4,
-        ];
-        static $pc2 = [
-            14,17,11,24,1,5,3,28,15,6,21,10,23,19,12,4,26,8,16,7,27,20,13,2,
-            41,52,31,37,47,55,30,40,51,45,33,48,44,49,39,56,34,53,46,42,50,36,29,32,
-        ];
-        static $shifts = [1,1,2,2,2,2,2,2,1,2,2,2,2,2,2,1];
-        $k56 = self::desPermute(self::desBits($key8), $pc1);
-        $c = substr($k56, 0, 28);
-        $d = substr($k56, 28, 28);
-        $keys = [];
-        foreach ($shifts as $s) {
-            $c = substr($c, $s) . substr($c, 0, $s);
-            $d = substr($d, $s) . substr($d, 0, $s);
-            $keys[] = self::desPermute($c . $d, $pc2);
-        }
-        return $keys;
-    }
-
-    /** @param list<string> $subkeys */
-    private static function desBlock(string $block8, array $subkeys, bool $decrypt): string
-    {
-        static $ip = [
-            58,50,42,34,26,18,10,2,60,52,44,36,28,20,12,4,62,54,46,38,30,22,14,6,64,56,48,40,32,24,16,8,
-            57,49,41,33,25,17,9,1,59,51,43,35,27,19,11,3,61,53,45,37,29,21,13,5,63,55,47,39,31,23,15,7,
-        ];
-        static $fp = [
-            40,8,48,16,56,24,64,32,39,7,47,15,55,23,63,31,38,6,46,14,54,22,62,30,37,5,45,13,53,21,61,29,
-            36,4,44,12,52,20,60,28,35,3,43,11,51,19,59,27,34,2,42,10,50,18,58,26,33,1,41,9,49,17,57,25,
-        ];
-        static $e = [
-            32,1,2,3,4,5,4,5,6,7,8,9,8,9,10,11,12,13,12,13,14,15,16,17,
-            16,17,18,19,20,21,20,21,22,23,24,25,24,25,26,27,28,29,28,29,30,31,32,1,
-        ];
-        static $p = [
-            16,7,20,21,29,12,28,17,1,15,23,26,5,18,31,10,2,8,24,14,32,27,3,9,19,13,30,6,22,11,4,25,
-        ];
-        static $sbox = [
-            [14,4,13,1,2,15,11,8,3,10,6,12,5,9,0,7,0,15,7,4,14,2,13,1,10,6,12,11,9,5,3,8,4,1,14,8,13,6,2,11,15,12,9,7,3,10,5,0,15,12,8,2,4,9,1,7,5,11,3,14,10,0,6,13],
-            [15,1,8,14,6,11,3,4,9,7,2,13,12,0,5,10,3,13,4,7,15,2,8,14,12,0,1,10,6,9,11,5,0,14,7,11,10,4,13,1,5,8,12,6,9,3,2,15,13,8,10,1,3,15,4,2,11,6,7,12,0,5,14,9],
-            [10,0,9,14,6,3,15,5,1,13,12,7,11,4,2,8,13,7,0,9,3,4,6,10,2,8,5,14,12,11,15,1,13,6,4,9,8,15,3,0,11,1,2,12,5,10,14,7,1,10,13,0,6,9,8,7,4,15,14,3,11,5,2,12],
-            [7,13,14,3,0,6,9,10,1,2,8,5,11,12,4,15,13,8,11,5,6,15,0,3,4,7,2,12,1,10,14,9,10,6,9,0,12,11,7,13,15,1,3,14,5,2,8,4,3,15,0,6,10,1,13,8,9,4,5,11,12,7,2,14],
-            [2,12,4,1,7,10,11,6,8,5,3,15,13,0,14,9,14,11,2,12,4,7,13,1,5,0,15,10,3,9,8,6,4,2,1,11,10,13,7,8,15,9,12,5,6,3,0,14,11,8,12,7,1,14,2,13,6,15,0,9,10,4,5,3],
-            [12,1,10,15,9,2,6,8,0,13,3,4,14,7,5,11,10,15,4,2,7,12,9,5,6,1,13,14,0,11,3,8,9,14,15,5,2,8,12,3,7,0,4,10,1,13,11,6,4,3,2,12,9,5,15,10,11,14,1,7,6,0,8,13],
-            [4,11,2,14,15,0,8,13,3,12,9,7,5,10,6,1,13,0,11,7,4,9,1,10,14,3,5,12,2,15,8,6,1,4,11,13,12,3,7,14,10,15,6,8,0,5,9,2,6,11,13,8,1,4,10,7,9,5,0,15,14,2,3,12],
-            [13,2,8,4,6,15,11,1,10,9,3,14,5,0,12,7,1,15,13,8,10,3,7,4,12,5,6,11,0,14,9,2,7,11,4,1,9,12,14,2,0,6,10,13,15,3,5,8,2,1,14,7,4,10,8,13,15,12,9,0,3,5,6,11],
-        ];
-        $bits = self::desPermute(self::desBits($block8), $ip);
-        $l = substr($bits, 0, 32);
-        $r = substr($bits, 32, 32);
-        $keys = $decrypt ? array_reverse($subkeys) : $subkeys;
-        foreach ($keys as $k) {
-            $er = self::desPermute($r, $e);
-            $sOut = '';
-            for ($i = 0; $i < 8; $i++) {
-                $b = '';
-                for ($j = 0; $j < 6; $j++) {
-                    $b .= ($er[$i * 6 + $j] === $k[$i * 6 + $j]) ? '0' : '1';
-                }
-                $row = ((int) $b[0] << 1) | (int) $b[5];
-                $col = (int) bindec(substr($b, 1, 4));
-                $sOut .= str_pad(decbin($sbox[$i][$row * 16 + $col]), 4, '0', STR_PAD_LEFT);
-            }
-            $f = self::desPermute($sOut, $p);
-            $newR = '';
-            for ($i = 0; $i < 32; $i++) {
-                $newR .= ($l[$i] === $f[$i]) ? '0' : '1';
-            }
-            $l = $r;
-            $r = $newR;
-        }
-        return self::desBytes(self::desPermute($r . $l, $fp));
-    }
-
-    private static function decodeOid(string $bin): string
-    {
-        if ($bin === '') {
-            return '';
-        }
-        $first = ord($bin[0]);
-        $parts = [(int) floor($first / 40), $first % 40];
-        $val = 0;
-        for ($i = 1, $n = strlen($bin); $i < $n; $i++) {
-            $b = ord($bin[$i]);
-            $val = ($val << 7) | ($b & 0x7F);
-            if (($b & 0x80) === 0) {
-                $parts[] = $val;
-                $val = 0;
-            }
-        }
-        return implode('.', $parts);
-    }
-}
-
-function epon_snmp_for_olt(array $olt, string $version): EponSnmpClient
-{
-    $host = (string) $olt['host'];
-    $port = max(1, min(65535, (int) ($olt['snmp_port'] ?? 161)));
-    $community = !empty($olt['snmp_community_enc']) ? epon_decrypt((string) $olt['snmp_community_enc']) : '';
-    $v3User = trim((string) ($olt['snmp_v3_user'] ?? ''));
-    $v3AuthProto = strtoupper((string) ($olt['snmp_v3_auth_proto'] ?? 'SHA'));
-    $v3AuthPass = !empty($olt['snmp_v3_auth_pass_enc']) ? epon_decrypt((string) $olt['snmp_v3_auth_pass_enc']) : '';
-    $v3PrivProto = strtoupper((string) ($olt['snmp_v3_priv_proto'] ?? 'AES'));
-    $v3PrivPass = !empty($olt['snmp_v3_priv_pass_enc']) ? epon_decrypt((string) $olt['snmp_v3_priv_pass_enc']) : '';
-
-    return new EponSnmpClient(
-        $host,
-        $port,
-        $version,
-        $community,
-        $v3User,
-        $v3AuthProto,
-        $v3AuthPass,
-        $v3PrivProto,
-        $v3PrivPass
-    );
-}
-
-/** @return array{ok: bool, source: string, count: int, error: ?string} */
-function epon_poll_port_history(PDO $pdo, array $olt, string $now): array
+function epon_poll_port_history(PDO $pdo, array $olt, string $now, ?array $rawPorts = null): array
 {
     $oltId = (int) $olt['id'];
-    $counters = [];
-    $source = 'telnet';
-    $lastErr = null;
-
-    // 1. Try SNMPv3 if user is configured.
-    $tryVersions = [];
-    if (trim((string) ($olt['snmp_v3_user'] ?? '')) !== '') {
-        $tryVersions[] = 'v3';
-    }
-    if (!empty($olt['snmp_community_enc'])) {
-        $cached = (string) ($olt['snmp_version'] ?? '');
-        if ($cached === 'v1') {
-            $tryVersions[] = 'v1';
-            $tryVersions[] = 'v2c';
-        } else {
-            $tryVersions[] = 'v2c';
-            $tryVersions[] = 'v1';
-        }
-    }
-
-    foreach ($tryVersions as $ver) {
-        try {
-            $client = epon_snmp_for_olt($olt, $ver);
-            $data = $client->fetchPhysicalPortCounters();
-            if ($data !== []) {
-                $counters = $data;
-                $source = 'snmp_' . $ver;
-                if (($olt['snmp_version'] ?? null) !== $ver) {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_version = ? WHERE id = ?')->execute([$ver, $oltId]);
-                }
-                break;
-            }
-        } catch (Throwable $e) {
-            $lastErr = "SNMP {$ver}: " . $e->getMessage();
-        }
-    }
-
-    // 2. Fallback to Telnet fetchPorts() if SNMP is unconfigured or failed.
-    $telnetRates = [];
-    if ($counters === []) {
+    if ($rawPorts === null) {
         try {
             $rawPorts = epon_with_lock($oltId, static function () use ($olt): array {
                 $driver = epon_driver_for_olt($olt, true);
@@ -2634,30 +1891,27 @@ function epon_poll_port_history(PDO $pdo, array $olt, string $now): array
                     $driver->close();
                 }
             });
-            foreach ($rawPorts as $p) {
-                $pName = strtoupper(trim((string) ($p['name'] ?? '')));
-                if ($pName === '' || !epon_is_physical_port($pName)) {
-                    continue;
-                }
-                $counters[$pName] = [
-                    'rx_bytes' => isset($p['rx_bytes']) && is_numeric($p['rx_bytes']) ? (int) $p['rx_bytes'] : null,
-                    'tx_bytes' => isset($p['tx_bytes']) && is_numeric($p['tx_bytes']) ? (int) $p['tx_bytes'] : null,
-                    'is_32bit' => false,
-                ];
-                $telnetRates[$pName] = [
-                    'rx_bps' => isset($p['rx_bps']) && is_numeric($p['rx_bps']) ? (int) $p['rx_bps'] : null,
-                    'tx_bps' => isset($p['tx_bps']) && is_numeric($p['tx_bps']) ? (int) $p['tx_bps'] : null,
-                ];
-            }
-            $source = 'telnet';
         } catch (Throwable $e) {
-            $err = $lastErr !== null ? $lastErr . '; Telnet: ' . $e->getMessage() : $e->getMessage();
-            return ['ok' => false, 'source' => 'none', 'count' => 0, 'error' => $err];
+            return ['ok' => false, 'source' => 'telnet', 'count' => 0, 'error' => $e->getMessage()];
         }
     }
 
+    $counters = [];
+    foreach ($rawPorts as $p) {
+        $pName = epon_extract_port_name((string) ($p['port'] ?? ($p['name'] ?? '')));
+        if ($pName === '' || !epon_is_physical_port($pName)) {
+            continue;
+        }
+        $counters[$pName] = [
+            'rx_bytes' => isset($p['rx_bytes']) && is_numeric($p['rx_bytes']) ? (int) $p['rx_bytes'] : null,
+            'tx_bytes' => isset($p['tx_bytes']) && is_numeric($p['tx_bytes']) ? (int) $p['tx_bytes'] : null,
+            'rx_bps' => isset($p['rx_bps']) && is_numeric($p['rx_bps']) ? (int) $p['rx_bps'] : null,
+            'tx_bps' => isset($p['tx_bps']) && is_numeric($p['tx_bps']) ? (int) $p['tx_bps'] : null,
+        ];
+    }
+
     if ($counters === []) {
-        return ['ok' => false, 'source' => $source, 'count' => 0, 'error' => $lastErr ?? 'No physical ports returned.'];
+        return ['ok' => false, 'source' => 'telnet', 'count' => 0, 'error' => 'No physical ports returned.'];
     }
 
     $nowTs = strtotime($now) ?: time();
@@ -2667,15 +1921,15 @@ function epon_poll_port_history(PDO $pdo, array $olt, string $now): array
     );
     $insStmt = $pdo->prepare(
         'INSERT INTO tbl_epon_port_history (olt_id, port_name, rx_bytes, tx_bytes, rx_bps, tx_bps, source, recorded_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+         VALUES (?, ?, ?, ?, ?, ?, "telnet", ?)'
     );
 
     $saved = 0;
     foreach ($counters as $portName => $c) {
         $rxBytes = $c['rx_bytes'];
         $txBytes = $c['tx_bytes'];
-        $rxBps = $telnetRates[$portName]['rx_bps'] ?? null;
-        $txBps = $telnetRates[$portName]['tx_bps'] ?? null;
+        $rxBps = $c['rx_bps'];
+        $txBps = $c['tx_bps'];
 
         if ($rxBps === null || $txBps === null) {
             $prevStmt->execute([$oltId, $portName]);
@@ -2683,29 +1937,19 @@ function epon_poll_port_history(PDO $pdo, array $olt, string $now): array
             if (is_array($prev)) {
                 $elapsed = $nowTs - (strtotime((string) $prev['recorded_at']) ?: $nowTs);
                 if ($rxBps === null) {
-                    $rxBps = epon_calc_rate_bps(
-                        $prev['rx_bytes'] !== null ? (int) $prev['rx_bytes'] : null,
-                        $rxBytes,
-                        $elapsed,
-                        (bool) $c['is_32bit']
-                    );
+                    $rxBps = epon_calc_rate_bps($prev['rx_bytes'] !== null ? (int) $prev['rx_bytes'] : null, $rxBytes, $elapsed, false);
                 }
                 if ($txBps === null) {
-                    $txBps = epon_calc_rate_bps(
-                        $prev['tx_bytes'] !== null ? (int) $prev['tx_bytes'] : null,
-                        $txBytes,
-                        $elapsed,
-                        (bool) $c['is_32bit']
-                    );
+                    $txBps = epon_calc_rate_bps($prev['tx_bytes'] !== null ? (int) $prev['tx_bytes'] : null, $txBytes, $elapsed, false);
                 }
             }
         }
 
-        $insStmt->execute([$oltId, $portName, $rxBytes, $txBytes, $rxBps, $txBps, $source, $now]);
+        $insStmt->execute([$oltId, $portName, $rxBytes, $txBytes, $rxBps, $txBps, $now]);
         $saved++;
     }
 
-    return ['ok' => true, 'source' => $source, 'count' => $saved, 'error' => null];
+    return ['ok' => true, 'source' => 'telnet', 'count' => $saved, 'error' => null];
 }
 
 function epon_driver_for_olt(array $olt, bool $readOnly = true): EponVsolDriver
@@ -3673,14 +2917,6 @@ function eponmanager_olts(): void
                 } else {
                     $connMsg = "Connected to {$olt['name']}.";
                 }
-                if (trim((string) ($olt['snmp_v3_user'] ?? '')) !== '' || !empty($olt['snmp_community_enc'])) {
-                    $snmpRes = epon_poll_port_history($pdo, $olt, date('Y-m-d H:i:s'));
-                    if ($snmpRes['ok'] && str_starts_with($snmpRes['source'], 'snmp_')) {
-                        $connMsg .= ' | ' . epon_format_source($snmpRes['source']) . " OK ({$snmpRes['count']} ports)";
-                    } elseif (!$snmpRes['ok']) {
-                        $connMsg .= ' | SNMP failed';
-                    }
-                }
                 r2(U . 'plugin/eponmanager_olts', 's', epon_toast_text($connMsg));
                 exit;
             } catch (Throwable $e) {
@@ -3697,17 +2933,6 @@ function eponmanager_olts(): void
             $username = trim((string) ($_POST['username'] ?? ''));
             $password = (string) ($_POST['password'] ?? '');
             $enablePass = (string) ($_POST['enable_password'] ?? '');
-            $snmpPort = max(1, min(65535, (int) ($_POST['snmp_port'] ?? 161)));
-            $snmpCommunity = trim((string) ($_POST['snmp_community'] ?? ''));
-            $snmpV3User = trim((string) ($_POST['snmp_v3_user'] ?? ''));
-            $snmpV3AuthProto = in_array(strtoupper((string) ($_POST['snmp_v3_auth_proto'] ?? 'SHA')), ['SHA', 'MD5'], true)
-                ? strtoupper((string) $_POST['snmp_v3_auth_proto'])
-                : 'SHA';
-            $snmpV3AuthPass = (string) ($_POST['snmp_v3_auth_pass'] ?? '');
-            $snmpV3PrivProto = in_array(strtoupper((string) ($_POST['snmp_v3_priv_proto'] ?? 'AES')), ['AES', 'DES', 'NONE'], true)
-                ? strtoupper((string) $_POST['snmp_v3_priv_proto'])
-                : 'AES';
-            $snmpV3PrivPass = (string) ($_POST['snmp_v3_priv_pass'] ?? '');
 
             if ($name === '' || $host === '' || $username === '') {
                 r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Name, host, and username are required.'));
@@ -3715,15 +2940,8 @@ function eponmanager_olts(): void
             }
 
             if ($id > 0) {
-                $existing = $pdo->prepare('SELECT snmp_v3_priv_pass_enc FROM tbl_epon_olts WHERE id = ? LIMIT 1');
-                $existing->execute([$id]);
-                $hasSavedPrivPass = !empty($existing->fetchColumn());
-                if ($snmpV3User !== '' && in_array($snmpV3PrivProto, ['AES', 'DES'], true) && $snmpV3PrivPass === '' && !$hasSavedPrivPass) {
-                    r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('SNMPv3 Privacy Password is required for ' . $snmpV3PrivProto . '.'));
-                    exit;
-                }
-                $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, snmp_port=?, snmp_v3_user=?, snmp_v3_auth_proto=?, snmp_v3_priv_proto=?, snmp_version=NULL WHERE id=?')
-                    ->execute([$name, $host, $port, $username, $snmpPort, $snmpV3User !== '' ? $snmpV3User : null, $snmpV3AuthProto, $snmpV3PrivProto, $id]);
+                $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=? WHERE id=?')
+                    ->execute([$name, $host, $port, $username, $id]);
                 if ($password !== '') {
                     $pdo->prepare('UPDATE tbl_epon_olts SET password_enc=? WHERE id=?')
                         ->execute([epon_encrypt($password), $id]);
@@ -3731,18 +2949,6 @@ function eponmanager_olts(): void
                 if ($enablePass !== '') {
                     $pdo->prepare('UPDATE tbl_epon_olts SET enable_enc=? WHERE id=?')
                         ->execute([epon_encrypt($enablePass), $id]);
-                }
-                if ($snmpCommunity !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_community_enc=? WHERE id=?')
-                        ->execute([epon_encrypt($snmpCommunity), $id]);
-                }
-                if ($snmpV3AuthPass !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_v3_auth_pass_enc=? WHERE id=?')
-                        ->execute([epon_encrypt($snmpV3AuthPass), $id]);
-                }
-                if ($snmpV3PrivPass !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_v3_priv_pass_enc=? WHERE id=?')
-                        ->execute([epon_encrypt($snmpV3PrivPass), $id]);
                 }
                 r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT updated.'));
                 exit;
@@ -3752,30 +2958,8 @@ function eponmanager_olts(): void
                 r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Password is required for a new OLT.'));
                 exit;
             }
-            if ($snmpV3User !== '' && in_array($snmpV3PrivProto, ['AES', 'DES'], true) && $snmpV3PrivPass === '') {
-                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('SNMPv3 Privacy Password is required for ' . $snmpV3PrivProto . '.'));
-                exit;
-            }
-            $pdo->prepare(
-                'INSERT INTO tbl_epon_olts
-                    (name, host, port, transport, username, password_enc, enable_enc,
-                     snmp_port, snmp_community_enc, snmp_v3_user, snmp_v3_auth_proto, snmp_v3_auth_pass_enc, snmp_v3_priv_proto, snmp_v3_priv_pass_enc)
-                 VALUES (?, ?, ?, "telnet", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([
-                $name,
-                $host,
-                $port,
-                $username,
-                epon_encrypt($password),
-                $enablePass !== '' ? epon_encrypt($enablePass) : null,
-                $snmpPort,
-                $snmpCommunity !== '' ? epon_encrypt($snmpCommunity) : null,
-                $snmpV3User !== '' ? $snmpV3User : null,
-                $snmpV3AuthProto,
-                $snmpV3AuthPass !== '' ? epon_encrypt($snmpV3AuthPass) : null,
-                $snmpV3PrivProto,
-                $snmpV3PrivPass !== '' ? epon_encrypt($snmpV3PrivPass) : null,
-            ]);
+            $pdo->prepare('INSERT INTO tbl_epon_olts (name, host, port, transport, username, password_enc, enable_enc) VALUES (?, ?, ?, "telnet", ?, ?, ?)')
+                ->execute([$name, $host, $port, $username, epon_encrypt($password), $enablePass !== '' ? epon_encrypt($enablePass) : null]);
             r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT added.'));
             exit;
         }
@@ -3784,9 +2968,7 @@ function eponmanager_olts(): void
     $totalOlts = (int) $pdo->query('SELECT COUNT(*) FROM tbl_epon_olts')->fetchColumn();
     $pg = epon_paginate($totalOlts);
     $olts = $pdo->query(
-        "SELECT id, name, host, port, transport, username, model, sw_version, last_sync_at, status,
-                snmp_port, snmp_version, (snmp_community_enc IS NOT NULL AND snmp_community_enc <> '') AS has_snmp_comm,
-                snmp_v3_user, snmp_v3_auth_proto, snmp_v3_priv_proto
+        "SELECT id, name, host, port, transport, username, model, sw_version, last_sync_at, status
          FROM tbl_epon_olts ORDER BY id ASC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}"
     )->fetchAll(PDO::FETCH_ASSOC);
     $ui->assign('olts', $olts);
@@ -4468,6 +3650,67 @@ function eponmanager_ports(): void
         }
     }
 
+    if (($_GET['format'] ?? '') === 'history' && is_array($selectedOlt)) {
+        header('Content-Type: application/json; charset=utf-8');
+        $portName = epon_extract_port_name((string) ($_GET['port'] ?? ''));
+        $range = (string) ($_GET['range'] ?? '24h');
+        if (!in_array($range, ['24h', '7d', '30d'], true)) {
+            $range = '24h';
+        }
+        $rangeHours = match ($range) {
+            '7d' => 168,
+            '30d' => 720,
+            default => 24,
+        };
+        if ($portName === '') {
+            echo json_encode(['ok' => true, 'range' => $range, 'window_start' => time() - ($rangeHours * 3600), 'window_end' => time(), 'points' => [], 'stats' => ['avg_rx' => '—', 'peak_rx' => '—', 'avg_tx' => '—', 'peak_tx' => '—', 'count' => 0]]);
+            exit;
+        }
+        $endTs = time();
+        $startTs = $endTs - ($rangeHours * 3600);
+        $since = date('Y-m-d H:i:s', $startTs);
+        $hStmt = $pdo->prepare(
+            'SELECT recorded_at, rx_bps, tx_bps
+             FROM tbl_epon_port_history
+             WHERE olt_id = ? AND port_name = ? AND recorded_at >= ?
+             ORDER BY recorded_at DESC
+             LIMIT 600'
+        );
+        $hStmt->execute([$oltId, $portName, $since]);
+        $rows = array_reverse($hStmt->fetchAll(PDO::FETCH_ASSOC));
+        $points = [];
+        $rxVals = [];
+        $txVals = [];
+        foreach ($rows as $r) {
+            $rx = $r['rx_bps'] !== null ? (int) $r['rx_bps'] : null;
+            $tx = $r['tx_bps'] !== null ? (int) $r['tx_bps'] : null;
+            if ($rx !== null) {
+                $rxVals[] = $rx;
+            }
+            if ($tx !== null) {
+                $txVals[] = $tx;
+            }
+            $points[] = [
+                't' => strtotime((string) $r['recorded_at']) ?: $endTs,
+                'ts' => (string) $r['recorded_at'],
+                'label' => $range === '24h' ? substr((string) $r['recorded_at'], 11, 5) : substr((string) $r['recorded_at'], 5, 11),
+                'rx_bps' => $rx,
+                'tx_bps' => $tx,
+                'rx_fmt' => epon_format_rate($rx),
+                'tx_fmt' => epon_format_rate($tx),
+            ];
+        }
+        $stats = [
+            'avg_rx' => $rxVals !== [] ? epon_format_rate((int) round(array_sum($rxVals) / count($rxVals))) : '—',
+            'peak_rx' => $rxVals !== [] ? epon_format_rate(max($rxVals)) : '—',
+            'avg_tx' => $txVals !== [] ? epon_format_rate((int) round(array_sum($txVals) / count($txVals))) : '—',
+            'peak_tx' => $txVals !== [] ? epon_format_rate(max($txVals)) : '—',
+            'count' => count($rows),
+        ];
+        echo json_encode(['ok' => true, 'range' => $range, 'window_start' => $startTs, 'window_end' => $endTs, 'points' => $points, 'stats' => $stats], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if (($_GET['format'] ?? '') === 'json' && is_array($selectedOlt)) {
         header('Content-Type: application/json; charset=utf-8');
         $portName = trim((string) ($_GET['port'] ?? ''));
@@ -4509,7 +3752,9 @@ function eponmanager_ports(): void
                     $driver->close();
                 }
             });
-            epon_check_ports_alerts($pdo, $oltId, (string) $selectedOlt['name'], $rawPorts, date('Y-m-d H:i:s'));
+            $nowPorts = date('Y-m-d H:i:s');
+            epon_check_ports_alerts($pdo, $oltId, (string) $selectedOlt['name'], $rawPorts, $nowPorts);
+            epon_poll_port_history($pdo, $selectedOlt, $nowPorts, $rawPorts);
             foreach ($rawPorts as $p) {
                 $p['rx_rate'] = epon_format_rate($p['rx_bps'] ?? null);
                 $p['tx_rate'] = epon_format_rate($p['tx_bps'] ?? null);
@@ -4529,135 +3774,6 @@ function eponmanager_ports(): void
     $ui->assign('ports', $ports);
     $ui->assign('ports_error', $portsError);
     epon_render('ports.tpl');
-}
-
-function eponmanager_history(): void
-{
-    global $ui;
-    epon_boot_ui(Lang::T('Traffic History'), 'history', true);
-    $pdo = ORM::get_db();
-
-    $olts = $pdo->query('SELECT * FROM tbl_epon_olts ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
-    $oltId = (int) ($_GET['olt_id'] ?? 0);
-    $selectedOlt = null;
-    foreach ($olts as $o) {
-        if ((int) $o['id'] === $oltId) {
-            $selectedOlt = $o;
-            break;
-        }
-    }
-    if ($selectedOlt === null && $olts !== []) {
-        $selectedOlt = $olts[0];
-        $oltId = (int) $selectedOlt['id'];
-    }
-
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '') === 'poll' && is_array($selectedOlt)) {
-        epon_require_post_csrf(epon_url('plugin/eponmanager_history', ['olt_id' => $oltId]));
-        $res = epon_poll_port_history($pdo, $selectedOlt, date('Y-m-d H:i:s'));
-        if ($res['ok']) {
-            $srcLabel = epon_format_source($res['source']);
-            r2(
-                epon_url('plugin/eponmanager_history', ['olt_id' => $oltId]),
-                's',
-                epon_toast_text("Recorded {$res['count']} ports via {$srcLabel}.")
-            );
-        } else {
-            r2(
-                epon_url('plugin/eponmanager_history', ['olt_id' => $oltId]),
-                'e',
-                epon_toast_text('Poll failed: ' . (string) $res['error'])
-            );
-        }
-        exit;
-    }
-
-    $range = (string) ($_GET['range'] ?? '24h');
-    $rangeHours = match ($range) {
-        '7d' => 168,
-        '30d' => 720,
-        default => 24,
-    };
-    if (!in_array($range, ['24h', '7d', '30d'], true)) {
-        $range = '24h';
-    }
-
-    $ports = [];
-    $portName = trim((string) ($_GET['port'] ?? ''));
-    $points = [];
-    $stats = [
-        'avg_rx' => '—',
-        'peak_rx' => '—',
-        'avg_tx' => '—',
-        'peak_tx' => '—',
-        'source' => '—',
-        'count' => 0,
-    ];
-
-    if ($oltId > 0) {
-        $pStmt = $pdo->prepare('SELECT DISTINCT port_name FROM tbl_epon_port_history WHERE olt_id = ? ORDER BY port_name ASC');
-        $pStmt->execute([$oltId]);
-        $ports = $pStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
-        if ($ports !== [] && !in_array($portName, $ports, true)) {
-            $portName = (string) $ports[0];
-        }
-
-        if ($portName !== '') {
-            $since = date('Y-m-d H:i:s', time() - ($rangeHours * 3600));
-            $hStmt = $pdo->prepare(
-                'SELECT recorded_at, rx_bps, tx_bps, rx_bytes, tx_bytes, source
-                 FROM tbl_epon_port_history
-                 WHERE olt_id = ? AND port_name = ? AND recorded_at >= ?
-                 ORDER BY recorded_at DESC
-                 LIMIT 600'
-            );
-            $hStmt->execute([$oltId, $portName, $since]);
-            $rows = array_reverse($hStmt->fetchAll(PDO::FETCH_ASSOC));
-
-            $rxVals = [];
-            $txVals = [];
-            foreach ($rows as $r) {
-                $rx = $r['rx_bps'] !== null ? (int) $r['rx_bps'] : null;
-                $tx = $r['tx_bps'] !== null ? (int) $r['tx_bps'] : null;
-                if ($rx !== null) {
-                    $rxVals[] = $rx;
-                }
-                if ($tx !== null) {
-                    $txVals[] = $tx;
-                }
-                $points[] = [
-                    'ts' => (string) $r['recorded_at'],
-                    'label' => $range === '24h' ? substr((string) $r['recorded_at'], 11, 5) : substr((string) $r['recorded_at'], 5, 11),
-                    'rx_bps' => $rx,
-                    'tx_bps' => $tx,
-                    'rx_fmt' => epon_format_rate($rx),
-                    'tx_fmt' => epon_format_rate($tx),
-                ];
-            }
-
-            if ($rows !== []) {
-                $lastRow = $rows[count($rows) - 1];
-                $stats['source'] = epon_format_source((string) $lastRow['source']);
-                $stats['count'] = count($rows);
-            }
-            if ($rxVals !== []) {
-                $stats['avg_rx'] = epon_format_rate((int) round(array_sum($rxVals) / count($rxVals)));
-                $stats['peak_rx'] = epon_format_rate(max($rxVals));
-            }
-            if ($txVals !== []) {
-                $stats['avg_tx'] = epon_format_rate((int) round(array_sum($txVals) / count($txVals)));
-                $stats['peak_tx'] = epon_format_rate(max($txVals));
-            }
-        }
-    }
-
-    $ui->assign('olts', $olts);
-    $ui->assign('olt_id', $oltId);
-    $ui->assign('ports', $ports);
-    $ui->assign('port_name', $portName);
-    $ui->assign('range', $range);
-    $ui->assign('stats', $stats);
-    $ui->assign('points_json', json_encode($points, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
-    epon_render('history.tpl');
 }
 
 function eponmanager_settings(): void
@@ -4745,7 +3861,6 @@ if (function_exists('register_menu')) {
         'eponmanager_onu',
         'eponmanager_isps',
         'eponmanager_ports',
-        'eponmanager_history',
         'eponmanager_alerts',
         'eponmanager_logs',
         'eponmanager_sync',
@@ -4819,7 +3934,7 @@ if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($arg
             $exitCode = 1;
         }
 
-        // Poll physical port traffic counters (SNMPv3 -> SNMPv2c/v1 -> Telnet).
+        // Poll physical port traffic counters via Telnet.
         $hist = epon_poll_port_history($pdo, $olt, date('Y-m-d H:i:s'));
         if ($hist['ok']) {
             echo '[' . date('Y-m-d H:i:s') . "] [HIST] OLT #{$oltId} ({$name}): {$hist['count']} ports via {$hist['source']}\n";

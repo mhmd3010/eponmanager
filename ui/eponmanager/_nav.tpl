@@ -515,9 +515,6 @@
                 <a href="{$_url}plugin/eponmanager_ports" class="btn btn-sm btn-info{if $epon_tab eq 'ports'} active{/if}">
                     <i class="fa fa-plug" aria-hidden="true"></i> {Lang::T('Ports')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_history" class="btn btn-sm btn-info{if $epon_tab eq 'history'} active{/if}">
-                    <i class="fa fa-area-chart" aria-hidden="true"></i> {Lang::T('History')}
-                </a>
                 <a href="{$_url}plugin/eponmanager_logs" class="btn btn-sm btn-info{if $epon_tab eq 'logs'} active{/if}">
                     <i class="fa fa-list-alt" aria-hidden="true"></i> {Lang::T('Logs')}
                 </a>

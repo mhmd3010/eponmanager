@@ -26,8 +26,6 @@
                                     {if $o.status eq 'ok'}<span class="label label-success">OK</span>
                                     {elseif $o.status eq 'error'}<span class="label label-danger">Error</span>
                                     {else}<span class="label label-default">Unknown</span>{/if}
-                                    {if $o.snmp_v3_user}<span class="label label-info">SNMPv3</span>
-                                    {elseif $o.has_snmp_comm}<span class="label label-info">SNMP{if $o.snmp_version} {$o.snmp_version}{/if}</span>{/if}
                                 </td>
                                 <td class="text-right" style="white-space:nowrap">
                                     <button type="button"
@@ -36,11 +34,7 @@
                                         data-name="{$o.name|escape}"
                                         data-host="{$o.host|escape}"
                                         data-port="{$o.port}"
-                                        data-username="{$o.username|escape}"
-                                        data-snmp-port="{$o.snmp_port|default:161}"
-                                        data-snmp-v3-user="{$o.snmp_v3_user|escape}"
-                                        data-snmp-v3-auth="{$o.snmp_v3_auth_proto|default:'SHA'|escape}"
-                                        data-snmp-v3-priv="{$o.snmp_v3_priv_proto|default:'AES'|escape}">
+                                        data-username="{$o.username|escape}">
                                         {Lang::T('Edit')}
                                     </button>
                                     <form method="post" action="{$_url}plugin/eponmanager_olts" style="display:inline">
@@ -105,50 +99,6 @@
                         <input id="olt-enable" type="password" name="enable_password" class="form-control" autocomplete="new-password">
                         <p class="help-block epon-help" id="olt-enable-hint" style="display:none">{Lang::T('Leave blank to keep the current enable password.')}</p>
                     </div>
-                    <hr style="margin:10px 0;">
-                    <p style="margin-bottom:8px;"><strong>{Lang::T('SNMP (optional)')}</strong></p>
-                    <div class="row">
-                        <div class="col-xs-5 form-group">
-                            <label for="olt-snmp-port">{Lang::T('SNMP Port')}</label>
-                            <input id="olt-snmp-port" type="number" name="snmp_port" class="form-control epon-num" value="161" min="1" max="65535">
-                        </div>
-                        <div class="col-xs-7 form-group">
-                            <label for="olt-snmp-comm">{Lang::T('v1/v2c Community')}</label>
-                            <input id="olt-snmp-comm" type="password" name="snmp_community" class="form-control" autocomplete="new-password" placeholder="public">
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="olt-snmp-v3-user">{Lang::T('SNMPv3 User')}</label>
-                        <input id="olt-snmp-v3-user" type="text" name="snmp_v3_user" class="form-control" autocomplete="off">
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-5 form-group">
-                            <label for="olt-snmp-v3-auth">{Lang::T('Auth')}</label>
-                            <select id="olt-snmp-v3-auth" name="snmp_v3_auth_proto" class="form-control">
-                                <option value="SHA">SHA</option>
-                                <option value="MD5">MD5</option>
-                            </select>
-                        </div>
-                        <div class="col-xs-7 form-group">
-                            <label for="olt-snmp-v3-auth-pass">{Lang::T('Auth Password')}</label>
-                            <input id="olt-snmp-v3-auth-pass" type="password" name="snmp_v3_auth_pass" class="form-control" autocomplete="new-password">
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-xs-5 form-group">
-                            <label for="olt-snmp-v3-priv">{Lang::T('Privacy')}</label>
-                            <select id="olt-snmp-v3-priv" name="snmp_v3_priv_proto" class="form-control">
-                                <option value="AES">AES</option>
-                                <option value="DES">DES</option>
-                                <option value="NONE">None</option>
-                            </select>
-                        </div>
-                        <div class="col-xs-7 form-group">
-                            <label for="olt-snmp-v3-priv-pass">{Lang::T('Priv Password')}</label>
-                            <input id="olt-snmp-v3-priv-pass" type="password" name="snmp_v3_priv_pass" class="form-control" autocomplete="new-password">
-                        </div>
-                    </div>
-                    <p class="help-block epon-help" id="olt-snmp-hint" style="display:none">{Lang::T('Leave SNMP password/community blank to keep saved values.')}</p>
                 </div>
                 <div class="box-footer">
                     <button type="submit" class="btn btn-success btn-block" id="olt-submit-btn">{Lang::T('Save OLT')}</button>
@@ -174,14 +124,6 @@
     var enableInput = document.getElementById('olt-enable');
     var passHint = document.getElementById('olt-pass-hint');
     var enableHint = document.getElementById('olt-enable-hint');
-    var snmpHint = document.getElementById('olt-snmp-hint');
-    var snmpPortInput = document.getElementById('olt-snmp-port');
-    var snmpCommInput = document.getElementById('olt-snmp-comm');
-    var snmpV3UserInput = document.getElementById('olt-snmp-v3-user');
-    var snmpV3AuthInput = document.getElementById('olt-snmp-v3-auth');
-    var snmpV3AuthPassInput = document.getElementById('olt-snmp-v3-auth-pass');
-    var snmpV3PrivInput = document.getElementById('olt-snmp-v3-priv');
-    var snmpV3PrivPassInput = document.getElementById('olt-snmp-v3-priv-pass');
     var submitBtn = document.getElementById('olt-submit-btn');
     var cancelBtn = document.getElementById('olt-cancel-btn');
     var addTitle = title.textContent;
@@ -191,13 +133,9 @@
         form.reset();
         idInput.value = '0';
         portInput.value = '23';
-        snmpPortInput.value = '161';
-        snmpV3AuthInput.value = 'SHA';
-        snmpV3PrivInput.value = 'AES';
         passInput.required = true;
         passHint.style.display = 'none';
         enableHint.style.display = 'none';
-        snmpHint.style.display = 'none';
         cancelBtn.style.display = 'none';
         title.textContent = addTitle;
         submitBtn.textContent = addSubmit;
@@ -212,19 +150,11 @@
             hostInput.value = btn.getAttribute('data-host') || '';
             portInput.value = btn.getAttribute('data-port') || '23';
             userInput.value = btn.getAttribute('data-username') || '';
-            snmpPortInput.value = btn.getAttribute('data-snmp-port') || '161';
-            snmpCommInput.value = '';
-            snmpV3UserInput.value = btn.getAttribute('data-snmp-v3-user') || '';
-            snmpV3AuthInput.value = btn.getAttribute('data-snmp-v3-auth') || 'SHA';
-            snmpV3AuthPassInput.value = '';
-            snmpV3PrivInput.value = btn.getAttribute('data-snmp-v3-priv') || 'AES';
-            snmpV3PrivPassInput.value = '';
             passInput.value = '';
             enableInput.value = '';
             passInput.required = false;
             passHint.style.display = '';
             enableHint.style.display = '';
-            snmpHint.style.display = '';
             cancelBtn.style.display = '';
             title.textContent = 'Edit OLT (Telnet)';
             submitBtn.textContent = 'Update OLT';

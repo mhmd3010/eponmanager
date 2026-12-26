@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.9.0] - 2026-12-26
+
+### Changed & Removed
+- Switched traffic history to **Telnet-only** using existing `fetchPorts()` inside the 5-minute `--cron` (and on **Ports** page load). Removed `EponSnmpClient`, DES-CBC crypto code, and SNMP fields from **OLTs** (kept existing DB columns untouched).
+- Removed the separate **History** page and nav tab (`eponmanager_history`, `history.tpl`).
+- **Ports** page now opens an **inline section below the faceplate** (instead of a modal) when clicking a port, showing both **Port Details** (with live **Refresh**) and the **Traffic History** SVG chart (`24h / 7d / 30d` + Avg/Peak RX & TX).
+- Fixed Telnet history polling to read `$p['port']` (in addition to `$p['name']`).
+
 ## [1.8.5] - 2026-12-26
 
 ### Changed
