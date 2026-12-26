@@ -2,6 +2,14 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.8.1] - 2026-12-26
+
+### Changed & Fixed
+- Moved plugin files to repo root (`eponmanager.php` + `ui/eponmanager/*.tpl`, matching `dataUsage`) for official Plugin Manager compatibility, and updated `EPON_UPDATE_URL`.
+- Fixed **History** `7d` / `30d` query taking the oldest 600 rows instead of the latest 600 rows (`DESC LIMIT 600` + `array_reverse`).
+- Reset cached `snmp_version` on any SNMP setting edit and required Privacy Password when **SNMPv3 + AES** is selected.
+- Hardened `history.tpl` chart tooltip (`textContent` + `JSON_HEX_*` encoding) and deduped source labels with `epon_format_source()`.
+
 ## [1.8.0] - 2026-12-26
 
 ### Added

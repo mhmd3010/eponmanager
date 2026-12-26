@@ -241,9 +241,22 @@
             dotTx.setAttribute('visibility', 'hidden');
         }
 
-        tip.innerHTML = '<strong>' + p.ts + '</strong><br>' +
-            '<span style="color:#4ade80;">RX:</span> ' + p.rx_fmt + '<br>' +
-            '<span style="color:#60a5fa;">TX:</span> ' + p.tx_fmt;
+        tip.textContent = '';
+        var tsEl = document.createElement('strong');
+        tsEl.textContent = p.ts;
+        tip.appendChild(tsEl);
+        tip.appendChild(document.createElement('br'));
+        var rxLbl = document.createElement('span');
+        rxLbl.style.color = '#4ade80';
+        rxLbl.textContent = 'RX: ';
+        tip.appendChild(rxLbl);
+        tip.appendChild(document.createTextNode(p.rx_fmt));
+        tip.appendChild(document.createElement('br'));
+        var txLbl = document.createElement('span');
+        txLbl.style.color = '#60a5fa';
+        txLbl.textContent = 'TX: ';
+        tip.appendChild(txLbl);
+        tip.appendChild(document.createTextNode(p.tx_fmt));
         tip.style.display = 'block';
         var wrapRect = wrap.getBoundingClientRect();
         var px = (cx / W) * rect.width;

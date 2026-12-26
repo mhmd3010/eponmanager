@@ -15,12 +15,12 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.8.0');
+define('EPON_MANAGER_VERSION', '1.8.1');
 define('EPON_DB_VERSION', 3);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
 define('EPON_GITHUB_REPO', 'mhmd3010/eponmanager');
-define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/plugin/eponmanager.php');
+define('EPON_UPDATE_URL', 'https://raw.githubusercontent.com/' . EPON_GITHUB_REPO . '/master/eponmanager.php');
 
 
 // ============================================================================
@@ -1843,6 +1843,11 @@ function epon_is_physical_port(string $name): bool
     return preg_match('/^(GE|XGE|SFP|EPON|GPON)\d+\/\d+$/i', trim($name)) === 1;
 }
 
+function epon_format_source(string $source): string
+{
+    return strtoupper(str_replace('snmp_', 'SNMP ', $source));
+}
+
 function epon_calc_rate_bps(?int $prevBytes, ?int $currBytes, int $elapsedSec, bool $is32Bit = false): ?int
 {
     if ($prevBytes === null || $currBytes === null || $elapsedSec <= 0 || $elapsedSec > 7200) {
@@ -3509,7 +3514,7 @@ function eponmanager_olts(): void
                 if (trim((string) ($olt['snmp_v3_user'] ?? '')) !== '' || !empty($olt['snmp_community_enc'])) {
                     $snmpRes = epon_poll_port_history($pdo, $olt, date('Y-m-d H:i:s'));
                     if ($snmpRes['ok'] && str_starts_with($snmpRes['source'], 'snmp_')) {
-                        $connMsg .= ' | SNMP ' . strtoupper(substr($snmpRes['source'], 5)) . " OK ({$snmpRes['count']} ports)";
+                        $connMsg .= ' | ' . epon_format_source($snmpRes['source']) . " OK ({$snmpRes['count']} ports)";
                     } elseif (!$snmpRes['ok']) {
                         $connMsg .= ' | SNMP failed';
                     }
@@ -3548,7 +3553,14 @@ function eponmanager_olts(): void
             }
 
             if ($id > 0) {
-                $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, snmp_port=?, snmp_v3_user=?, snmp_v3_auth_proto=?, snmp_v3_priv_proto=? WHERE id=?')
+                $existing = $pdo->prepare('SELECT snmp_v3_priv_pass_enc FROM tbl_epon_olts WHERE id = ? LIMIT 1');
+                $existing->execute([$id]);
+                $hasSavedPrivPass = !empty($existing->fetchColumn());
+                if ($snmpV3User !== '' && $snmpV3PrivProto === 'AES' && $snmpV3PrivPass === '' && !$hasSavedPrivPass) {
+                    r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('SNMPv3 Privacy Password is required for AES.'));
+                    exit;
+                }
+                $pdo->prepare('UPDATE tbl_epon_olts SET name=?, host=?, port=?, username=?, snmp_port=?, snmp_v3_user=?, snmp_v3_auth_proto=?, snmp_v3_priv_proto=?, snmp_version=NULL WHERE id=?')
                     ->execute([$name, $host, $port, $username, $snmpPort, $snmpV3User !== '' ? $snmpV3User : null, $snmpV3AuthProto, $snmpV3PrivProto, $id]);
                 if ($password !== '') {
                     $pdo->prepare('UPDATE tbl_epon_olts SET password_enc=? WHERE id=?')
@@ -3559,15 +3571,15 @@ function eponmanager_olts(): void
                         ->execute([epon_encrypt($enablePass), $id]);
                 }
                 if ($snmpCommunity !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_community_enc=?, snmp_version=NULL WHERE id=?')
+                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_community_enc=? WHERE id=?')
                         ->execute([epon_encrypt($snmpCommunity), $id]);
                 }
                 if ($snmpV3AuthPass !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_v3_auth_pass_enc=?, snmp_version=NULL WHERE id=?')
+                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_v3_auth_pass_enc=? WHERE id=?')
                         ->execute([epon_encrypt($snmpV3AuthPass), $id]);
                 }
                 if ($snmpV3PrivPass !== '') {
-                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_v3_priv_pass_enc=?, snmp_version=NULL WHERE id=?')
+                    $pdo->prepare('UPDATE tbl_epon_olts SET snmp_v3_priv_pass_enc=? WHERE id=?')
                         ->execute([epon_encrypt($snmpV3PrivPass), $id]);
                 }
                 r2(U . 'plugin/eponmanager_olts', 's', Lang::T('OLT updated.'));
@@ -3576,6 +3588,10 @@ function eponmanager_olts(): void
 
             if ($password === '') {
                 r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('Password is required for a new OLT.'));
+                exit;
+            }
+            if ($snmpV3User !== '' && $snmpV3PrivProto === 'AES' && $snmpV3PrivPass === '') {
+                r2(U . 'plugin/eponmanager_olts', 'e', Lang::T('SNMPv3 Privacy Password is required for AES.'));
                 exit;
             }
             $pdo->prepare(
@@ -4377,7 +4393,7 @@ function eponmanager_history(): void
         epon_require_post_csrf(epon_url('plugin/eponmanager_history', ['olt_id' => $oltId]));
         $res = epon_poll_port_history($pdo, $selectedOlt, date('Y-m-d H:i:s'));
         if ($res['ok']) {
-            $srcLabel = str_replace('snmp_', 'SNMP ', $res['source']);
+            $srcLabel = epon_format_source($res['source']);
             r2(
                 epon_url('plugin/eponmanager_history', ['olt_id' => $oltId]),
                 's',
@@ -4430,11 +4446,11 @@ function eponmanager_history(): void
                 'SELECT recorded_at, rx_bps, tx_bps, rx_bytes, tx_bytes, source
                  FROM tbl_epon_port_history
                  WHERE olt_id = ? AND port_name = ? AND recorded_at >= ?
-                 ORDER BY recorded_at ASC
+                 ORDER BY recorded_at DESC
                  LIMIT 600'
             );
             $hStmt->execute([$oltId, $portName, $since]);
-            $rows = $hStmt->fetchAll(PDO::FETCH_ASSOC);
+            $rows = array_reverse($hStmt->fetchAll(PDO::FETCH_ASSOC));
 
             $rxVals = [];
             $txVals = [];
@@ -4459,7 +4475,7 @@ function eponmanager_history(): void
 
             if ($rows !== []) {
                 $lastRow = $rows[count($rows) - 1];
-                $stats['source'] = strtoupper(str_replace('snmp_', 'SNMP ', (string) $lastRow['source']));
+                $stats['source'] = epon_format_source((string) $lastRow['source']);
                 $stats['count'] = count($rows);
             }
             if ($rxVals !== []) {
@@ -4479,7 +4495,7 @@ function eponmanager_history(): void
                     'tx_rate' => epon_format_rate($r['tx_bps'] !== null ? (int) $r['tx_bps'] : null),
                     'rx_total' => epon_format_bytes($r['rx_bytes'] !== null ? (int) $r['rx_bytes'] : null),
                     'tx_total' => epon_format_bytes($r['tx_bytes'] !== null ? (int) $r['tx_bytes'] : null),
-                    'source' => strtoupper(str_replace('snmp_', 'SNMP ', (string) $r['source'])),
+                    'source' => epon_format_source((string) $r['source']),
                 ];
             }
         }
@@ -4491,7 +4507,7 @@ function eponmanager_history(): void
     $ui->assign('port_name', $portName);
     $ui->assign('range', $range);
     $ui->assign('stats', $stats);
-    $ui->assign('points_json', json_encode($points, JSON_UNESCAPED_UNICODE));
+    $ui->assign('points_json', json_encode($points, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
     $ui->assign('recent_rows', $recentRows);
     epon_render('history.tpl');
 }
