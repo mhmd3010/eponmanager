@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.8.3] - 2026-12-26
+
+### Fixed
+- Fixed SNMP port detection when OLTs include descriptions in `ifDescr` (e.g. `GE0/1 UPLINK`, `EPON0/1 Poschim_Bankirat`) by extracting the port name before the first space.
+
 ## [1.8.2] - 2026-12-26
 
 ### Added & Fixed

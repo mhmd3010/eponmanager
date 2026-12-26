@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.8.2');
+define('EPON_MANAGER_VERSION', '1.8.3');
 define('EPON_DB_VERSION', 3);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -1838,6 +1838,12 @@ final class EponVsolDriver
     }
 }
 
+function epon_extract_port_name(string $ifDescr): string
+{
+    $parts = preg_split('/\s+/', trim($ifDescr), 2);
+    return strtoupper((string) ($parts[0] ?? ''));
+}
+
 function epon_is_physical_port(string $name): bool
 {
     $n = trim($name);
@@ -1920,13 +1926,13 @@ final class EponSnmpClient
             if (!is_string($val)) {
                 continue;
             }
-            $name = trim($val);
+            $name = epon_extract_port_name($val);
             if (!epon_is_physical_port($name)) {
                 continue;
             }
             $suffix = substr($oid, strlen(self::OID_IF_DESCR) + 1);
             if ($suffix !== '' && ctype_digit($suffix)) {
-                $phys[$suffix] = strtoupper($name);
+                $phys[$suffix] = $name;
             }
         }
         if ($phys === []) {
