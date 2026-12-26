@@ -18,6 +18,8 @@
     </div>
     <div class="box-body">
         <form method="get" action="{$_url}plugin/eponmanager_history" class="row" style="margin-bottom:12px;">
+            <input type="hidden" name="_route" value="plugin/eponmanager_history">
+            <input type="hidden" name="range" value="{$range|escape}">
             <div class="col-xs-12 col-sm-4 form-group" style="margin-bottom:8px;">
                 <label for="hist-olt">{Lang::T('OLT')}</label>
                 <select id="hist-olt" name="olt_id" class="form-control" onchange="this.form.submit()">

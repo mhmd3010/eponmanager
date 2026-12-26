@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.8.4] - 2026-12-26
+
+### Fixed
+- Fixed **History** OLT/Port dropdowns redirecting to PHPNuxBill's dashboard by adding hidden `_route` (and preserving `range`) in the GET form.
+
 ## [1.8.3] - 2026-12-26
 
 ### Fixed
