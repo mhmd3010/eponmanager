@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **Simple OLT**.
 
+## [2.0.2] - 2026-12-26
+
+### Changed
+- Removed custom `icon.svg` sidebar injection and switched to built-in `fa fa-server` icon so it displays consistently across all PHPNuxBill pages.
+- Added a clear active state highlight to **Simple OLT** nav buttons and auto-scrolled the active tab into view on mobile.
+
 ## [2.0.1] - 2026-12-26
 
 ### Added & Changed

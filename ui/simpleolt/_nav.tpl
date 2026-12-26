@@ -28,10 +28,28 @@
     gap: 6px;
     min-width: 0;
     max-width: 100%;
+    padding: 4px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-block: 2px;
+}
+
+.simpleolt-wrap .simpleolt-nav-tabs .btn {
+    opacity: 0.78;
+    transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+
+.simpleolt-wrap .simpleolt-nav-tabs .btn:hover,
+.simpleolt-wrap .simpleolt-nav-tabs .btn:focus {
+    opacity: 1;
+}
+
+.simpleolt-wrap .simpleolt-nav-tabs .btn.active {
+    opacity: 1;
+    font-weight: 700;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.35);
+    position: relative;
+    z-index: 1;
 }
 
 .simpleolt-wrap .simpleolt-nav-tabs::-webkit-scrollbar {
@@ -641,21 +659,6 @@
             });
         }
 
-        function injectSimpleOltIcon() {
-            var icons = document.querySelectorAll('i.simpleolt-menu-icon');
-            if (!icons.length) return;
-            var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="16" height="16" fill="currentColor" style="vertical-align:-3px; margin-right:6px; display:inline-block;" aria-hidden="true">' +
-                '<defs><mask id="solt-m"><rect width="1024" height="1024" fill="#fff"/>' +
-                '<path d="M128 456h136q16 0 16 16v128q0 16-16 16h-24v32H152v-32H128q-16 0-16-16v-128q0-16 16-16zm208 0h136q16 0 16 16v128q0 16-16 16h-24v32h-88v-32h-24q-16 0-16-16v-128q0-16 16-16zm216 0h136q16 0 16 16v128q0 16-16 16h-24v32h-88v-32h-24q-16 0-16-16v-128q0-16 16-16zm216 0h136q16 0 16 16v128q0 16-16 16h-24v32h-88v-32h-24q-16 0-16-16v-128q0-16 16-16z" fill="#000"/>' +
-                '<circle cx="196" cy="384" r="24" fill="#000"/><circle cx="404" cy="384" r="24" fill="#000"/><circle cx="620" cy="384" r="24" fill="#000"/><circle cx="836" cy="384" r="24" fill="#000"/>' +
-                '</mask></defs><rect x="48" y="288" width="928" height="448" rx="56" ry="56" fill="currentColor" mask="url(#solt-m)"/></svg>';
-            icons.forEach(function (el) {
-                if (el.getAttribute('data-solt-svg')) return;
-                el.setAttribute('data-solt-svg', '1');
-                el.outerHTML = svg;
-            });
-        }
-
         function injectSimpleOltFooter() {
             var footer = document.querySelector('.main-footer, .theme-footer, footer');
             if (!footer || document.getElementById('simpleolt_footer_brand')) return;
@@ -670,14 +673,20 @@
             }
             footer.appendChild(span);
         }
+        function scrollActiveNav() {
+            var active = document.querySelector('.simpleolt-nav-tabs .btn.active');
+            if (active && active.scrollIntoView) {
+                active.scrollIntoView({ inline: 'center', block: 'nearest' });
+            }
+        }
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', function () {
-                injectSimpleOltIcon();
                 injectSimpleOltFooter();
+                scrollActiveNav();
             });
         } else {
-            injectSimpleOltIcon();
             injectSimpleOltFooter();
+            scrollActiveNav();
         }
     })();
     </script>

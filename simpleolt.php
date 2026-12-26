@@ -15,7 +15,7 @@ if (defined('SIMPLEOLT_VERSION')) {
     return;
 }
 
-define('SIMPLEOLT_VERSION', '2.0.1');
+define('SIMPLEOLT_VERSION', '2.0.2');
 define('SIMPLEOLT_DB_VERSION', 4);
 define('SIMPLEOLT_PER_PAGE', 10);
 define('SIMPLEOLT_PLUGIN_DIR', __DIR__);
@@ -3845,7 +3845,7 @@ if (function_exists('register_menu')) {
         true,
         'simpleolt',
         'AFTER_MESSAGE',
-        'ion ion-network simpleolt-menu-icon',
+        'fa fa-server',
         '',
         'info',
         ['SuperAdmin', 'Admin', 'Support', 'Report']
