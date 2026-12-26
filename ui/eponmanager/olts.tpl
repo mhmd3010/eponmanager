@@ -139,6 +139,7 @@
                             <label for="olt-snmp-v3-priv">{Lang::T('Privacy')}</label>
                             <select id="olt-snmp-v3-priv" name="snmp_v3_priv_proto" class="form-control">
                                 <option value="AES">AES</option>
+                                <option value="DES">DES</option>
                                 <option value="NONE">None</option>
                             </select>
                         </div>

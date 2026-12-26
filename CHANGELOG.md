@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.8.2] - 2026-12-26
+
+### Added & Fixed
+- Added **pure-PHP SNMPv3 DES-CBC** privacy support (`EponSnmpClient::desCbc()` — works on OpenSSL 3 without enabling the legacy provider) and added **DES** option on the **OLTs** form.
+- Broadened `epon_is_physical_port()` to recognize more OLT port naming styles (`10GE`, `XG`, `ETH`, `PON`, `SFP`, optional spaces/slashes) while still excluding `VLAN*`, `LO*`, `NULL*`, and per-ONU `:` entries.
+
 ## [1.8.1] - 2026-12-26
 
 ### Changed & Fixed
