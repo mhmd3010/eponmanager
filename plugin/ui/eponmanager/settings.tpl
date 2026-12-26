@@ -77,7 +77,7 @@
         <input type="hidden" name="action" value="save_retention">
         <div class="box-body">
             <div class="row">
-                <div class="col-sm-4 form-group">
+                <div class="col-sm-3 form-group">
                     <label for="epon-audit-keep">{Lang::T('Audit Logs (days)')}</label>
                     <select id="epon-audit-keep" name="audit_keep_days" class="form-control">
                         <option value="7" {if $audit_keep_days eq 7}selected{/if}>7</option>
@@ -87,7 +87,7 @@
                         <option value="0" {if $audit_keep_days eq 0}selected{/if}>{Lang::T('Forever')}</option>
                     </select>
                 </div>
-                <div class="col-sm-4 form-group">
+                <div class="col-sm-3 form-group">
                     <label for="epon-sync-keep">{Lang::T('Sync Logs (days)')}</label>
                     <select id="epon-sync-keep" name="sync_keep_days" class="form-control">
                         <option value="7" {if $sync_keep_days eq 7}selected{/if}>7</option>
@@ -97,7 +97,17 @@
                         <option value="0" {if $sync_keep_days eq 0}selected{/if}>{Lang::T('Forever')}</option>
                     </select>
                 </div>
-                <div class="col-sm-4 form-group">
+                <div class="col-sm-3 form-group">
+                    <label for="epon-history-keep">{Lang::T('Traffic History (days)')}</label>
+                    <select id="epon-history-keep" name="history_keep_days" class="form-control">
+                        <option value="7" {if $history_keep_days eq 7}selected{/if}>7</option>
+                        <option value="30" {if $history_keep_days eq 30}selected{/if}>30</option>
+                        <option value="90" {if $history_keep_days eq 90}selected{/if}>90</option>
+                        <option value="365" {if $history_keep_days eq 365}selected{/if}>365</option>
+                        <option value="0" {if $history_keep_days eq 0}selected{/if}>{Lang::T('Forever')}</option>
+                    </select>
+                </div>
+                <div class="col-sm-3 form-group">
                     <label class="hidden-xs">&nbsp;</label>
                     <button type="submit" class="btn btn-primary btn-block">{Lang::T('Save')}</button>
                 </div>

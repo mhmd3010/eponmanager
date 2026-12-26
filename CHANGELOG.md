@@ -2,6 +2,15 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.8.0] - 2026-12-26
+
+### Added
+- Added pure-PHP **SNMP client** (`EponSnmpClient`, zero extensions/Composer): supports **SNMPv3** (USM `MD5`/`SHA` + `AES-128`), **SNMPv2c**, and **SNMPv1**, with automatic fallback to **Telnet** (`fetchPorts()`).
+- Added optional **SNMP** settings on **OLTs** add/edit form (port, v1/v2c community, v3 user/auth/priv) and SNMP status badge on the OLT table; **Test** button now checks SNMP too.
+- Added `tbl_epon_port_history` (`DB v3`) recording **physical ports only** (`GE*`, `XGE*`, `SFP*`, `EPON*`, `GPON*` — skips `VLAN*` and per-ONU `EPON0/x:y`). Prefers 64-bit `ifHCInOctets`/`ifHCOutOctets` with 32-bit wrap-safe fallback.
+- Added **History** page with pure-SVG crosshair chart (`24h / 7d / 30d`), Avg/Peak RX & TX summary cards, **Poll Now** button, and recent samples table.
+- Added **Traffic History (days)** retention setting under **Settings → Keep Logs** (auto-pruned in `--cron`).
+
 ## [1.7.1] - 2026-12-24
 
 ### Fixed
