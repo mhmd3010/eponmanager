@@ -2,6 +2,13 @@
 
 Simple notes on what changed in each version of **Simple OLT**.
 
+## [2.0.4] - 2026-12-26
+
+### Security
+- Wrapped ONU action error toasts (`change_vlan`, `update_description`, `reboot_onu`, `clear_mac`) in `simpleolt_toast_text()` to prevent JS toast string breakage in Legacy's `header.tpl`.
+- Added Encrypt-then-MAC (`aes2:` + `HMAC-SHA256` verified with `hash_equals()`) to the `aes-256-cbc` fallback when `ext-sodium` is unavailable (existing `aes:` blobs remain readable).
+- Added single-quote (`&#39;`) escaping to the JS `esc()` helper in `dashboard.tpl`, `ports.tpl`, and `_nav.tpl`.
+
 ## [2.0.3] - 2026-12-26
 
 ### Fixed

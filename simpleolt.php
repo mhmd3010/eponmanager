@@ -15,7 +15,7 @@ if (defined('SIMPLEOLT_VERSION')) {
     return;
 }
 
-define('SIMPLEOLT_VERSION', '2.0.3');
+define('SIMPLEOLT_VERSION', '2.0.4');
 define('SIMPLEOLT_DB_VERSION', 4);
 define('SIMPLEOLT_PER_PAGE', 10);
 define('SIMPLEOLT_PLUGIN_DIR', __DIR__);
@@ -283,7 +283,9 @@ function simpleolt_encrypt(string $plaintext): string
 
     $iv = random_bytes(16);
     $cipher = openssl_encrypt($plaintext, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
-    return 'aes:' . base64_encode($iv . $cipher);
+    $macKey = hash_hmac('sha256', 'simpleolt-mac', $key, true);
+    $mac = hash_hmac('sha256', $iv . $cipher, $macKey, true);
+    return 'aes2:' . base64_encode($iv . $mac . $cipher);
 }
 
 function simpleolt_decrypt(?string $encoded): string
@@ -301,6 +303,26 @@ function simpleolt_decrypt(?string $encoded): string
         $nonce = substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $cipher = substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         $plain = sodium_crypto_secretbox_open($cipher, $nonce, $key);
+        if ($plain === false) {
+            throw new RuntimeException('Failed to decrypt OLT credential.');
+        }
+        return $plain;
+    }
+
+    if (str_starts_with($encoded, 'aes2:')) {
+        $raw = base64_decode(substr($encoded, 5), true);
+        if ($raw === false || strlen($raw) <= 48) {
+            throw new RuntimeException('Corrupted encrypted credential.');
+        }
+        $iv = substr($raw, 0, 16);
+        $mac = substr($raw, 16, 32);
+        $cipher = substr($raw, 48);
+        $macKey = hash_hmac('sha256', 'simpleolt-mac', $key, true);
+        $expected = hash_hmac('sha256', $iv . $cipher, $macKey, true);
+        if (!hash_equals($expected, $mac)) {
+            throw new RuntimeException('Failed to authenticate encrypted OLT credential.');
+        }
+        $plain = openssl_decrypt($cipher, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
         if ($plain === false) {
             throw new RuntimeException('Failed to decrypt OLT credential.');
         }
@@ -3133,25 +3155,25 @@ function simpleolt_onu(): void
             if ($action === 'change_vlan') {
                 $res = $actions->changeVlan($id, (int) ($_POST['isp_id'] ?? 0), $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'VLAN updated and verified.' : ('VLAN change failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', simpleolt_toast_text($msg));
                 exit;
             }
             if ($action === 'update_description') {
                 $res = $actions->updateDescription($id, (string) ($_POST['description'] ?? ''), $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'Description updated.' : ('Update failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', simpleolt_toast_text($msg));
                 exit;
             }
             if ($action === 'reboot_onu') {
                 $res = $actions->rebootOnu($id, $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'ONU reboot command sent.' : ('Reboot failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', simpleolt_toast_text($msg));
                 exit;
             }
             if ($action === 'clear_mac') {
                 $res = $actions->clearOnuMac($id, $uid, $uname, $ip);
                 $msg = $res['ok'] ? 'Learned MAC addresses cleared.' : ('Clear MAC failed: ' . ($res['error'] ?? 'Unknown error'));
-                r2($onuUrl, $res['ok'] ? 's' : 'e', $msg);
+                r2($onuUrl, $res['ok'] ? 's' : 'e', simpleolt_toast_text($msg));
                 exit;
             }
         } catch (Throwable $e) {

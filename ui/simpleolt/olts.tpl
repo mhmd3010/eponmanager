@@ -20,7 +20,7 @@
                         {foreach $olts as $o}
                             <tr>
                                 <td><strong>{$o.name|escape}</strong><br><small class="text-muted">{$o.username|escape}</small></td>
-                                <td class="simpleolt-mono">{$o.host|escape}:{$o.port}</td>
+                                <td class="simpleolt-mono"><span class="simpleolt-redact" tabindex="0" title="{Lang::T('Hover to reveal')}">{$o.host|escape}:{$o.port}</span></td>
                                 <td>{$o.model|default:'—'|escape}</td>
                                 <td>
                                     {if $o.status eq 'ok'}<span class="label label-success">OK</span>

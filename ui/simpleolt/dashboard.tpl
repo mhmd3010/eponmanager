@@ -164,7 +164,7 @@
     var csrf = '{$simpleolt_csrf|escape:'javascript'}';
     function esc(v) {
         return String(v == null || v === '' ? '—' : v)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
     document.querySelectorAll('.simpleolt-olt-info-trigger').forEach(function (cell) {
         cell.addEventListener('click', function () {

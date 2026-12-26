@@ -13,6 +13,20 @@
     overflow-wrap: break-word;
 }
 
+.simpleolt-wrap .simpleolt-redact {
+    filter: blur(5px);
+    user-select: none;
+    transition: filter 150ms ease;
+    cursor: pointer;
+}
+
+.simpleolt-wrap .simpleolt-redact:hover,
+.simpleolt-wrap .simpleolt-redact:focus,
+.simpleolt-wrap .simpleolt-redact:active {
+    filter: none;
+    user-select: text;
+}
+
 .simpleolt-wrap .simpleolt-nav {
     display: flex;
     flex-wrap: wrap;
@@ -617,7 +631,7 @@
         var timer = null;
         function esc(v) {
             return String(v == null ? '' : v)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
         if (window.jQuery) {
             jQuery('#simpleolt-search-modal').on('shown.bs.modal', function () {
