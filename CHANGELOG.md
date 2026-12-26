@@ -2,6 +2,11 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [1.8.5] - 2026-12-26
+
+### Changed
+- Removed the redundant **Recent Samples** table from the **History** page (and dropped unused `$recentRows` data).
+
 ## [1.8.4] - 2026-12-26
 
 ### Fixed

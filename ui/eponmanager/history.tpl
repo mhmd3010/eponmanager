@@ -89,42 +89,6 @@
     </div>
 </div>
 
-{if $recent_rows}
-<div class="box box-default">
-    <div class="box-header with-border">
-        <h3 class="box-title">{Lang::T('Recent Samples')}</h3>
-    </div>
-    <div class="box-body">
-        <div class="table-responsive">
-            <table class="table table-bordered table-striped table-hover">
-                <thead>
-                    <tr>
-                        <th>{Lang::T('Time')}</th>
-                        <th class="text-right">{Lang::T('RX Rate')}</th>
-                        <th class="text-right">{Lang::T('TX Rate')}</th>
-                        <th class="text-right">{Lang::T('RX Total')}</th>
-                        <th class="text-right">{Lang::T('TX Total')}</th>
-                        <th>{Lang::T('Source')}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {foreach $recent_rows as $r}
-                        <tr>
-                            <td class="epon-num">{$r.recorded_at|escape}</td>
-                            <td class="epon-num text-right text-success">{$r.rx_rate|escape}</td>
-                            <td class="epon-num text-right text-primary">{$r.tx_rate|escape}</td>
-                            <td class="epon-num text-right">{$r.rx_total|escape}</td>
-                            <td class="epon-num text-right">{$r.tx_total|escape}</td>
-                            <td><span class="label label-default">{$r.source|escape}</span></td>
-                        </tr>
-                    {/foreach}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-{/if}
-
 <script>
 (function () {
     var points = {$points_json};

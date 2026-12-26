@@ -15,7 +15,7 @@ if (defined('EPON_MANAGER_VERSION')) {
     return;
 }
 
-define('EPON_MANAGER_VERSION', '1.8.4');
+define('EPON_MANAGER_VERSION', '1.8.5');
 define('EPON_DB_VERSION', 3);
 define('EPON_PER_PAGE', 10);
 define('EPON_PLUGIN_DIR', __DIR__);
@@ -4584,7 +4584,6 @@ function eponmanager_history(): void
     $ports = [];
     $portName = trim((string) ($_GET['port'] ?? ''));
     $points = [];
-    $recentRows = [];
     $stats = [
         'avg_rx' => '—',
         'peak_rx' => '—',
@@ -4648,18 +4647,6 @@ function eponmanager_history(): void
                 $stats['avg_tx'] = epon_format_rate((int) round(array_sum($txVals) / count($txVals)));
                 $stats['peak_tx'] = epon_format_rate(max($txVals));
             }
-
-            $recentRaw = array_slice(array_reverse($rows), 0, 15);
-            foreach ($recentRaw as $r) {
-                $recentRows[] = [
-                    'recorded_at' => (string) $r['recorded_at'],
-                    'rx_rate' => epon_format_rate($r['rx_bps'] !== null ? (int) $r['rx_bps'] : null),
-                    'tx_rate' => epon_format_rate($r['tx_bps'] !== null ? (int) $r['tx_bps'] : null),
-                    'rx_total' => epon_format_bytes($r['rx_bytes'] !== null ? (int) $r['rx_bytes'] : null),
-                    'tx_total' => epon_format_bytes($r['tx_bytes'] !== null ? (int) $r['tx_bytes'] : null),
-                    'source' => epon_format_source((string) $r['source']),
-                ];
-            }
         }
     }
 
@@ -4670,7 +4657,6 @@ function eponmanager_history(): void
     $ui->assign('range', $range);
     $ui->assign('stats', $stats);
     $ui->assign('points_json', json_encode($points, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
-    $ui->assign('recent_rows', $recentRows);
     epon_render('history.tpl');
 }
 
