@@ -1,19 +1,19 @@
 <style>{literal}
-/* EPONManager — minimal theme-safe polish scoped strictly under .epon-wrap.
+/* Simple OLT — minimal theme-safe polish scoped strictly under .simpleolt-wrap.
  * Uses native PHPNuxBill AdminLTE / Bootstrap 3 classes for all colors, surfaces & layout.
  */
 
-.epon-wrap .epon-num {
+.simpleolt-wrap .simpleolt-num {
     font-variant-numeric: tabular-nums;
 }
 
-.epon-wrap .epon-mono {
+.simpleolt-wrap .simpleolt-mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-variant-numeric: tabular-nums;
     overflow-wrap: break-word;
 }
 
-.epon-wrap .epon-nav {
+.simpleolt-wrap .simpleolt-nav {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -21,7 +21,7 @@
     margin-block-end: 16px;
 }
 
-.epon-wrap .epon-nav-tabs {
+.simpleolt-wrap .simpleolt-nav-tabs {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -34,11 +34,11 @@
     padding-block: 2px;
 }
 
-.epon-wrap .epon-nav-tabs::-webkit-scrollbar {
+.simpleolt-wrap .simpleolt-nav-tabs::-webkit-scrollbar {
     display: none;
 }
 
-.epon-wrap .epon-nav-tabs > .btn {
+.simpleolt-wrap .simpleolt-nav-tabs > .btn {
     flex: 0 0 auto;
     white-space: nowrap;
     padding: 4px 8px;
@@ -46,13 +46,13 @@
     line-height: 1.3;
 }
 
-.epon-wrap .epon-nav-meta > .btn {
+.simpleolt-wrap .simpleolt-nav-meta > .btn {
     padding: 4px 9px;
     font-size: 11px;
     line-height: 1.3;
 }
 
-.epon-wrap .epon-nav-meta {
+.simpleolt-wrap .simpleolt-nav-meta {
     margin-inline-start: auto;
     display: flex;
     align-items: center;
@@ -60,36 +60,36 @@
     flex-shrink: 0;
 }
 
-.epon-wrap .epon-actions {
+.simpleolt-wrap .simpleolt-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
 }
 
-.epon-wrap .epon-truncate {
+.simpleolt-wrap .simpleolt-truncate {
     max-width: 180px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.epon-wrap .epon-label-cap {
+.simpleolt-wrap .simpleolt-label-cap {
     font-size: 0.78em;
     letter-spacing: 0.05em;
     text-transform: uppercase;
 }
 
-.epon-wrap :is(a, button, input, select, textarea):focus-visible {
+.simpleolt-wrap :is(a, button, input, select, textarea):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;
 }
 
-.epon-wrap .modal-body {
+.simpleolt-wrap .modal-body {
     overscroll-behavior: contain;
 }
 
-.epon-wrap .epon-overlay {
+.simpleolt-wrap .simpleolt-overlay {
     position: fixed;
     inset: 0;
     z-index: 2050;
@@ -99,11 +99,11 @@
     background: rgba(0, 0, 0, 0.35);
 }
 
-.epon-wrap .epon-overlay.is-active {
+.simpleolt-wrap .simpleolt-overlay.is-active {
     display: flex;
 }
 
-.epon-wrap .epon-overlay-box {
+.simpleolt-wrap .simpleolt-overlay-box {
     display: inline-flex;
     align-items: center;
     gap: 10px;
@@ -115,35 +115,35 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
-.epon-wrap .epon-dl {
+.simpleolt-wrap .simpleolt-dl {
     display: grid;
     grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
     gap: 6px 16px;
     margin-block-end: 0;
 }
 
-.epon-wrap .epon-dl dt {
+.simpleolt-wrap .simpleolt-dl dt {
     font-weight: 600;
 }
 
-.epon-wrap .epon-dl dd {
+.simpleolt-wrap .simpleolt-dl dd {
     margin-inline-start: 0;
     min-width: 0;
     overflow-wrap: break-word;
     text-align: end;
 }
 
-.epon-wrap .epon-help {
+.simpleolt-wrap .simpleolt-help {
     margin: 8px 0 0;
     font-size: 0.9em;
 }
 
-.epon-wrap .epon-col-fit {
+.simpleolt-wrap .simpleolt-col-fit {
     width: 1%;
     white-space: nowrap;
 }
 
-.epon-wrap .epon-filter-bar {
+.simpleolt-wrap .simpleolt-filter-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -151,29 +151,29 @@
     padding: 12px 14px;
 }
 
-.epon-wrap .epon-filter-bar .epon-filter-q {
+.simpleolt-wrap .simpleolt-filter-bar .simpleolt-filter-q {
     flex: 1 1 180px;
     min-width: 140px;
 }
 
-.epon-wrap .epon-filter-bar .epon-filter-select {
+.simpleolt-wrap .simpleolt-filter-bar .simpleolt-filter-select {
     flex: 0 1 120px;
     min-width: 100px;
 }
 
-.epon-wrap .epon-filter-bar .epon-filter-action {
+.simpleolt-wrap .simpleolt-filter-bar .simpleolt-filter-action {
     flex: 0 0 auto;
 }
 
-.epon-wrap .epon-filter-bar .form-group {
+.simpleolt-wrap .simpleolt-filter-bar .form-group {
     margin-block-end: 0;
 }
 
-.epon-wrap .epon-table {
+.simpleolt-wrap .simpleolt-table {
     margin-block-end: 0;
 }
 
-.epon-wrap .epon-table > thead > tr > th {
+.simpleolt-wrap .simpleolt-table > thead > tr > th {
     padding: 6px 10px;
     font-size: 0.78em;
     letter-spacing: 0.03em;
@@ -182,25 +182,25 @@
     border-bottom-width: 1px;
 }
 
-.epon-wrap .epon-table > tbody > tr > td {
+.simpleolt-wrap .simpleolt-table > tbody > tr > td {
     padding: 6px 10px;
     vertical-align: middle;
     white-space: nowrap;
 }
 
-.epon-wrap .epon-onu-primary {
+.simpleolt-wrap .simpleolt-onu-primary {
     font-weight: 600;
     line-height: 1.3;
     overflow-wrap: anywhere;
 }
 
-.epon-wrap .epon-onu-sub {
+.simpleolt-wrap .simpleolt-onu-sub {
     margin-block-start: 2px;
     font-size: 0.86em;
     line-height: 1.3;
 }
 
-.epon-wrap .epon-dot {
+.simpleolt-wrap .simpleolt-dot {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -208,15 +208,15 @@
     white-space: nowrap;
 }
 
-.epon-wrap .epon-btn-icon {
+.simpleolt-wrap .simpleolt-btn-icon {
     padding-inline-start: 8px;
 }
 
-.epon-wrap .epon-btn-icon .fa {
+.simpleolt-wrap .simpleolt-btn-icon .fa {
     margin-inline-end: 4px;
 }
 
-.epon-wrap .epon-faceplate {
+.simpleolt-wrap .simpleolt-faceplate {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -228,7 +228,7 @@
     -webkit-overflow-scrolling: touch;
 }
 
-.epon-wrap .epon-fp-brand {
+.simpleolt-wrap .simpleolt-fp-brand {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -236,7 +236,7 @@
     min-width: 96px;
 }
 
-.epon-wrap .epon-fp-name {
+.simpleolt-wrap .simpleolt-fp-name {
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -245,20 +245,20 @@
     white-space: nowrap;
 }
 
-.epon-wrap .epon-fp-model {
+.simpleolt-wrap .simpleolt-fp-model {
     font-size: 11px;
     color: #8b949e;
     white-space: nowrap;
 }
 
-.epon-wrap .epon-fp-group {
+.simpleolt-wrap .simpleolt-fp-group {
     display: flex;
     flex-direction: column;
     gap: 6px;
     flex: 0 0 auto;
 }
 
-.epon-wrap .epon-fp-label {
+.simpleolt-wrap .simpleolt-fp-label {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -271,8 +271,8 @@
     padding-inline: 2px;
 }
 
-.epon-wrap .epon-fp-label::before,
-.epon-wrap .epon-fp-label::after {
+.simpleolt-wrap .simpleolt-fp-label::before,
+.simpleolt-wrap .simpleolt-fp-label::after {
     content: "";
     flex: 1 1 auto;
     height: 7px;
@@ -280,21 +280,21 @@
     border-top: 1.5px solid #c9d1d9;
 }
 
-.epon-wrap .epon-fp-label::before {
+.simpleolt-wrap .simpleolt-fp-label::before {
     border-left: 1.5px solid #c9d1d9;
 }
 
-.epon-wrap .epon-fp-label::after {
+.simpleolt-wrap .simpleolt-fp-label::after {
     border-right: 1.5px solid #c9d1d9;
 }
 
-.epon-wrap .epon-fp-ports {
+.simpleolt-wrap .simpleolt-fp-ports {
     display: flex;
     flex-wrap: nowrap;
     gap: 10px;
 }
 
-.epon-wrap .epon-fp-port {
+.simpleolt-wrap .simpleolt-fp-port {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -309,109 +309,109 @@
     flex: 0 0 auto;
 }
 
-.epon-wrap .epon-fp-port.is-down {
+.simpleolt-wrap .simpleolt-fp-port.is-down {
     opacity: 0.65;
 }
 
-.epon-wrap .epon-fp-port-name {
+.simpleolt-wrap .simpleolt-fp-port-name {
     font-size: 10px;
     line-height: 1;
     color: #e6edf3;
     white-space: nowrap;
 }
 
-.epon-wrap .epon-fp-jack {
+.simpleolt-wrap .simpleolt-fp-jack {
     width: 34px;
     height: 26px;
     display: block;
 }
 
 @media (hover: hover) {
-    .epon-wrap .epon-fp-port:hover {
+    .simpleolt-wrap .simpleolt-fp-port:hover {
         background: rgba(255, 255, 255, 0.08);
         text-decoration: none;
     }
 }
 
-.epon-wrap .small-box {
+.simpleolt-wrap .small-box {
     margin-block-end: 14px;
 }
 
-.epon-wrap .small-box > .inner {
+.simpleolt-wrap .small-box > .inner {
     padding: 10px 14px;
 }
 
-.epon-wrap .small-box h3 {
+.simpleolt-wrap .small-box h3 {
     font-size: 26px;
     margin: 0 0 2px;
 }
 
-.epon-wrap .small-box p {
+.simpleolt-wrap .small-box p {
     font-size: 13px;
     margin: 0;
 }
 
-.epon-wrap .small-box .icon {
+.simpleolt-wrap .small-box .icon {
     font-size: 56px;
     top: 4px;
     right: 12px;
 }
 
-.epon-wrap .small-box > .small-box-footer {
+.simpleolt-wrap .small-box > .small-box-footer {
     padding: 4px 0;
     font-size: 12px;
 }
 
 @media (max-width: 767px) {
-    .epon-wrap .epon-filter-bar {
+    .simpleolt-wrap .simpleolt-filter-bar {
         padding: 12px;
         gap: 10px;
     }
 
-    .epon-wrap .epon-filter-bar .epon-filter-q,
-    .epon-wrap .epon-filter-bar .epon-filter-select,
-    .epon-wrap .epon-filter-bar .epon-filter-action {
+    .simpleolt-wrap .simpleolt-filter-bar .simpleolt-filter-q,
+    .simpleolt-wrap .simpleolt-filter-bar .simpleolt-filter-select,
+    .simpleolt-wrap .simpleolt-filter-bar .simpleolt-filter-action {
         flex: 1 1 100%;
     }
 }
 
 @media (min-width: 992px) {
-    .epon-wrap .epon-equal-row {
+    .simpleolt-wrap .simpleolt-equal-row {
         display: flex;
         flex-wrap: wrap;
         align-items: stretch;
     }
 
-    .epon-wrap .epon-equal-row > [class*="col-"] {
+    .simpleolt-wrap .simpleolt-equal-row > [class*="col-"] {
         display: flex;
     }
 
-    .epon-wrap .epon-equal-row > [class*="col-"] > .box {
+    .simpleolt-wrap .simpleolt-equal-row > [class*="col-"] > .box {
         display: flex;
         flex-direction: column;
         width: 100%;
     }
 
-    .epon-wrap .epon-equal-row > [class*="col-"] > .box > .box-body {
+    .simpleolt-wrap .simpleolt-equal-row > [class*="col-"] > .box > .box-body {
         flex: 1 1 auto;
     }
 }
 
 @media (hover: hover) {
-    .epon-wrap .table-hover > tbody > tr:hover {
+    .simpleolt-wrap .table-hover > tbody > tr:hover {
         transition: background-color 120ms ease;
     }
 }
 
 @media (max-width: 767px) {
-    .epon-wrap input.form-control,
-    .epon-wrap select.form-control,
-    .epon-wrap textarea.form-control {
+    .simpleolt-wrap input.form-control,
+    .simpleolt-wrap select.form-control,
+    .simpleolt-wrap textarea.form-control {
         font-size: 16px;
         min-height: 44px;
     }
 
-    .epon-wrap .btn {
+    .simpleolt-wrap .btn {
         min-height: 26px;
         padding: 3px 7px;
         font-size: 11px;
@@ -421,13 +421,13 @@
         gap: 4px;
     }
 
-    .epon-wrap .btn-xs,
-    .epon-wrap .box-tools .btn {
+    .simpleolt-wrap .btn-xs,
+    .simpleolt-wrap .box-tools .btn {
         min-height: 24px;
         padding: 2px 6px;
     }
 
-    .epon-wrap .box-header {
+    .simpleolt-wrap .box-header {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -435,12 +435,12 @@
         gap: 6px 10px;
     }
 
-    .epon-wrap .box-header > .box-title {
+    .simpleolt-wrap .box-header > .box-title {
         flex: 1 1 auto;
         min-width: 0;
     }
 
-    .epon-wrap .box-header > .box-tools {
+    .simpleolt-wrap .box-header > .box-tools {
         position: static;
         float: none !important;
         display: flex;
@@ -452,24 +452,24 @@
         margin-inline-start: auto;
     }
 
-    .epon-wrap .epon-nav {
+    .simpleolt-wrap .simpleolt-nav {
         gap: 8px;
     }
 
-    .epon-wrap .epon-nav-tabs {
+    .simpleolt-wrap .simpleolt-nav-tabs {
         width: 100%;
     }
 
-    .epon-wrap .epon-nav-meta {
+    .simpleolt-wrap .simpleolt-nav-meta {
         width: 100%;
         margin-inline-start: 0;
     }
 
-    .epon-wrap .epon-nav-meta > .btn {
+    .simpleolt-wrap .simpleolt-nav-meta > .btn {
         width: 100%;
     }
 
-    #epon_footer_brand {
+    #simpleolt_footer_brand {
         position: static !important;
         transform: none !important;
         display: block;
@@ -479,80 +479,80 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .epon-wrap * {
+    .simpleolt-wrap * {
         animation: none !important;
         transition: none !important;
     }
 }
 {/literal}</style>
-<div class="epon-wrap">
-    <nav class="epon-nav" aria-label="{Lang::T('EPON Manager Navigation')}">
-        <div class="epon-nav-tabs">
-            {if $epon_tab neq 'dashboard'}
-                <a href="{$_url}plugin/eponmanager" class="btn btn-sm btn-default" onclick="if (window.history.length > 1) { window.history.back(); return false; }">
+<div class="simpleolt-wrap">
+    <nav class="simpleolt-nav" aria-label="{Lang::T('Simple OLT Navigation')}">
+        <div class="simpleolt-nav-tabs">
+            {if $simpleolt_tab neq 'dashboard'}
+                <a href="{$_url}plugin/simpleolt" class="btn btn-sm btn-default" onclick="if (window.history.length > 1) { window.history.back(); return false; }">
                     <i class="fa fa-arrow-left" aria-hidden="true"></i> {Lang::T('Back')}
                 </a>
             {/if}
-            <a href="{$_url}plugin/eponmanager" class="btn btn-sm btn-primary{if $epon_tab eq 'dashboard'} active{/if}">
+            <a href="{$_url}plugin/simpleolt" class="btn btn-sm btn-primary{if $simpleolt_tab eq 'dashboard'} active{/if}">
                 <i class="fa fa-dashboard" aria-hidden="true"></i> {Lang::T('Dashboard')}
             </a>
-            <button type="button" class="btn btn-sm btn-success epon-btn-icon" id="epon-global-search-btn" data-toggle="modal" data-target="#epon-search-modal">
+            <button type="button" class="btn btn-sm btn-success simpleolt-btn-icon" id="simpleolt-global-search-btn" data-toggle="modal" data-target="#simpleolt-search-modal">
                 <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
             </button>
-            <a href="{$_url}plugin/eponmanager_alerts" class="btn btn-sm btn-danger{if $epon_tab eq 'alerts'} active{/if}">
+            <a href="{$_url}plugin/simpleolt_alerts" class="btn btn-sm btn-danger{if $simpleolt_tab eq 'alerts'} active{/if}">
                 <i class="fa fa-bell" aria-hidden="true"></i> {Lang::T('Alerts')}
-                {if $epon_open_alerts > 0}
-                    <span class="badge epon-num" style="background:#fff; color:#c9302c;">{$epon_open_alerts}</span>
+                {if $simpleolt_open_alerts > 0}
+                    <span class="badge simpleolt-num" style="background:#fff; color:#c9302c;">{$simpleolt_open_alerts}</span>
                 {/if}
             </a>
-            {if $epon_is_admin}
-                <a href="{$_url}plugin/eponmanager_olts" class="btn btn-sm btn-info{if $epon_tab eq 'olts'} active{/if}">
+            {if $simpleolt_is_admin}
+                <a href="{$_url}plugin/simpleolt_olts" class="btn btn-sm btn-info{if $simpleolt_tab eq 'olts'} active{/if}">
                     <i class="fa fa-server" aria-hidden="true"></i> {Lang::T('OLTs')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_isps" class="btn btn-sm btn-info{if $epon_tab eq 'isps'} active{/if}">
+                <a href="{$_url}plugin/simpleolt_isps" class="btn btn-sm btn-info{if $simpleolt_tab eq 'isps'} active{/if}">
                     <i class="fa fa-tags" aria-hidden="true"></i> {Lang::T('VLANs')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_ports" class="btn btn-sm btn-info{if $epon_tab eq 'ports'} active{/if}">
+                <a href="{$_url}plugin/simpleolt_ports" class="btn btn-sm btn-info{if $simpleolt_tab eq 'ports'} active{/if}">
                     <i class="fa fa-plug" aria-hidden="true"></i> {Lang::T('Ports')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_logs" class="btn btn-sm btn-info{if $epon_tab eq 'logs'} active{/if}">
+                <a href="{$_url}plugin/simpleolt_logs" class="btn btn-sm btn-info{if $simpleolt_tab eq 'logs'} active{/if}">
                     <i class="fa fa-list-alt" aria-hidden="true"></i> {Lang::T('Logs')}
                 </a>
-                <a href="{$_url}plugin/eponmanager_settings" class="btn btn-sm btn-warning{if $epon_tab eq 'settings'} active{/if}">
+                <a href="{$_url}plugin/simpleolt_settings" class="btn btn-sm btn-warning{if $simpleolt_tab eq 'settings'} active{/if}">
                     <i class="fa fa-cog" aria-hidden="true"></i> {Lang::T('Settings')}
                 </a>
             {/if}
         </div>
     </nav>
 
-    <div class="modal fade" id="epon-search-modal" tabindex="-1" role="dialog" aria-labelledby="epon-search-modal-title">
+    <div class="modal fade" id="simpleolt-search-modal" tabindex="-1" role="dialog" aria-labelledby="simpleolt-search-modal-title">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal" aria-label="{Lang::T('Close')}"><span aria-hidden="true">&times;</span></button>
-                    <h4 class="modal-title" id="epon-search-modal-title">{Lang::T('Search ONU')}</h4>
+                    <h4 class="modal-title" id="simpleolt-search-modal-title">{Lang::T('Search ONU')}</h4>
                 </div>
                 <div class="modal-body">
-                    <label for="epon-live-q" class="sr-only">{Lang::T('MAC or Description')}</label>
-                    <input id="epon-live-q" type="text" class="form-control epon-mono" placeholder="ONU MAC, router MAC, or description (min 2 chars)" autocomplete="off">
-                    <div id="epon-live-results" style="margin-top:10px; max-height:340px; overflow-y:auto; overscroll-behavior:contain;"></div>
+                    <label for="simpleolt-live-q" class="sr-only">{Lang::T('MAC or Description')}</label>
+                    <input id="simpleolt-live-q" type="text" class="form-control simpleolt-mono" placeholder="ONU MAC, router MAC, or description (min 2 chars)" autocomplete="off">
+                    <div id="simpleolt-live-results" style="margin-top:10px; max-height:340px; overflow-y:auto; overscroll-behavior:contain;"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="epon-overlay" class="epon-overlay" role="status" aria-live="polite" aria-hidden="true">
-        <div class="epon-overlay-box">
+    <div id="simpleolt-overlay" class="simpleolt-overlay" role="status" aria-live="polite" aria-hidden="true">
+        <div class="simpleolt-overlay-box">
             <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
             <span>{Lang::T('Processing…')}</span>
         </div>
     </div>
 
-    <div id="epon-live-status" class="sr-only" role="status" aria-live="polite"></div>
+    <div id="simpleolt-live-status" class="sr-only" role="status" aria-live="polite"></div>
 
     <script>
     (function () {
-        var overlay = document.getElementById('epon-overlay');
+        var overlay = document.getElementById('simpleolt-overlay');
         function showOverlay() {
             if (!overlay) return;
             overlay.classList.add('is-active');
@@ -565,7 +565,7 @@
         }
         window.addEventListener('pageshow', hideOverlay);
 
-        var wrap = overlay ? overlay.closest('.epon-wrap') : null;
+        var wrap = overlay ? overlay.closest('.simpleolt-wrap') : null;
         if (wrap) {
             wrap.addEventListener('submit', function (e) {
                 var form = e.target;
@@ -593,16 +593,16 @@
                 showOverlay();
             });
         }
-        var searchUrl = '{$_url}plugin/eponmanager_onus&format=json&q=';
-        var input = document.getElementById('epon-live-q');
-        var box = document.getElementById('epon-live-results');
+        var searchUrl = '{$_url}plugin/simpleolt_onus&format=json&q=';
+        var input = document.getElementById('simpleolt-live-q');
+        var box = document.getElementById('simpleolt-live-results');
         var timer = null;
         function esc(v) {
             return String(v == null ? '' : v)
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
         if (window.jQuery) {
-            jQuery('#epon-search-modal').on('shown.bs.modal', function () {
+            jQuery('#simpleolt-search-modal').on('shown.bs.modal', function () {
                 if (input) input.focus();
             });
         }
@@ -626,9 +626,9 @@
                             }
                             var rows = items.map(function (it) {
                                 return '<tr data-href="' + esc(it.url) + '" style="cursor:pointer">' +
-                                    '<td class="epon-num" style="white-space:nowrap"><strong>' + esc(it.olt_name) + '</strong> · ' + it.pon + ':' + it.onu_id + '</td>' +
+                                    '<td class="simpleolt-num" style="white-space:nowrap"><strong>' + esc(it.olt_name) + '</strong> · ' + it.pon + ':' + it.onu_id + '</td>' +
                                     '<td>' + esc(it.description || '—') + '</td>' +
-                                    '<td class="epon-mono">' + esc(it.mac) + '</td>' +
+                                    '<td class="simpleolt-mono">' + esc(it.mac) + '</td>' +
                                     '<td class="text-right"><a href="' + esc(it.url) + '" class="btn btn-xs btn-default">Details</a></td>' +
                                     '</tr>';
                             }).join('');
@@ -641,12 +641,12 @@
             });
         }
 
-        function injectEponFooter() {
+        function injectSimpleOltFooter() {
             var footer = document.querySelector('.main-footer, .theme-footer, footer');
-            if (!footer || document.getElementById('epon_footer_brand')) return;
+            if (!footer || document.getElementById('simpleolt_footer_brand')) return;
             var span = document.createElement('span');
-            span.id = 'epon_footer_brand';
-            span.innerHTML = '<b>EPONManager</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | V {$epon_version|escape:'javascript'}';
+            span.id = 'simpleolt_footer_brand';
+            span.innerHTML = '<b>Simple OLT</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | V {$simpleolt_version|escape:'javascript'}';
             if (footer.classList.contains('main-footer')) {
                 if (window.getComputedStyle(footer).position === 'static') footer.style.position = 'relative';
                 span.style.cssText = 'position:absolute; right:20px; top:50%; transform:translateY(-50%); z-index:2;';
@@ -656,9 +656,9 @@
             footer.appendChild(span);
         }
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', injectEponFooter);
+            document.addEventListener('DOMContentLoaded', injectSimpleOltFooter);
         } else {
-            injectEponFooter();
+            injectSimpleOltFooter();
         }
     })();
     </script>

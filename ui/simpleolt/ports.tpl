@@ -1,5 +1,5 @@
 {include file="sections/header.tpl"}
-{include file=$epon_nav_tpl}
+{include file=$simpleolt_nav_tpl}
 
 {if $ports_error}
     <div class="alert alert-warning" role="alert">
@@ -13,15 +13,15 @@
         <h3 class="box-title">{Lang::T('OLT Ports')}</h3>
         {if $olts}
             <div class="box-tools pull-right">
-                <form method="get" action="{$_url}plugin/eponmanager_ports" style="display:flex; gap:6px; align-items:center;">
-                    <input type="hidden" name="_route" value="plugin/eponmanager_ports">
+                <form method="get" action="{$_url}plugin/simpleolt_ports" style="display:flex; gap:6px; align-items:center;">
+                    <input type="hidden" name="_route" value="plugin/simpleolt_ports">
                     <label for="ports-olt-select" class="sr-only">{Lang::T('OLT')}</label>
                     <select id="ports-olt-select" name="olt_id" class="form-control input-sm" onchange="this.form.submit()">
                         {foreach $olts as $o}
                             <option value="{$o.id}" {if $olt_filter eq $o.id}selected{/if}>{$o.name|escape}</option>
                         {/foreach}
                     </select>
-                    <button type="submit" class="btn btn-sm btn-primary epon-btn-icon" style="white-space:nowrap">
+                    <button type="submit" class="btn btn-sm btn-primary simpleolt-btn-icon" style="white-space:nowrap">
                         <i class="fa fa-refresh" aria-hidden="true"></i>{Lang::T('Refresh')}
                     </button>
                 </form>
@@ -30,32 +30,32 @@
     </div>
 
     {if $ports}
-        <div class="epon-faceplate" role="region" aria-label="{Lang::T('OLT Port Faceplate')}">
-            <div class="epon-fp-brand">
-                <span class="epon-fp-name">{$selected_olt.name|escape}</span>
-                {if $selected_olt.model}<span class="epon-fp-model epon-mono">{$selected_olt.model|escape}</span>{/if}
+        <div class="simpleolt-faceplate" role="region" aria-label="{Lang::T('OLT Port Faceplate')}">
+            <div class="simpleolt-fp-brand">
+                <span class="simpleolt-fp-name">{$selected_olt.name|escape}</span>
+                {if $selected_olt.model}<span class="simpleolt-fp-model simpleolt-mono">{$selected_olt.model|escape}</span>{/if}
             </div>
 
             {assign var=has_pon value=false}
             {foreach $ports as $p}{if $p.type eq 'pon'}{assign var=has_pon value=true}{/if}{/foreach}
             {if $has_pon}
-                <div class="epon-fp-group">
-                    <span class="epon-fp-label">{Lang::T('PON')}</span>
-                    <div class="epon-fp-ports">
+                <div class="simpleolt-fp-group">
+                    <span class="simpleolt-fp-label">{Lang::T('PON')}</span>
+                    <div class="simpleolt-fp-ports">
                         {foreach $ports as $p}
                             {if $p.type eq 'pon'}
                                 {assign var=is_up value=(strtolower($p.state) eq 'up')}
                                 <button type="button"
-                                    class="epon-fp-port {if $is_up}is-up{else}is-down{/if}"
+                                    class="simpleolt-fp-port {if $is_up}is-up{else}is-down{/if}"
                                     data-port="{$p|@json_encode|escape}"
                                     aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
-                                    <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
+                                    <svg class="simpleolt-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
                                         <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="{if $is_up}#3fb950{else}#6e7681{/if}" stroke-width="1.5"/>
                                         <rect x="5" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                         <rect x="15" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                         <rect x="8" y="3" width="12" height="2" rx="1" fill="{if $is_up}#3fb950{else}#6e7681{/if}"/>
                                     </svg>
-                                    <span class="epon-fp-port-name epon-mono">{$p.port|escape}</span>
+                                    <span class="simpleolt-fp-port-name simpleolt-mono">{$p.port|escape}</span>
                                 </button>
                             {/if}
                         {/foreach}
@@ -66,26 +66,26 @@
             {assign var=has_up value=false}
             {foreach $ports as $p}{if $p.type neq 'pon'}{assign var=has_up value=true}{/if}{/foreach}
             {if $has_up}
-                <div class="epon-fp-group">
-                    <span class="epon-fp-label">{Lang::T('GE / Uplink')}</span>
-                    <div class="epon-fp-ports">
+                <div class="simpleolt-fp-group">
+                    <span class="simpleolt-fp-label">{Lang::T('GE / Uplink')}</span>
+                    <div class="simpleolt-fp-ports">
                         {foreach $ports as $p}
                             {if $p.type neq 'pon'}
                                 {assign var=is_up value=(strtolower($p.state) eq 'up')}
                                 {assign var=is_sfp value=(stripos($p.media|default:'', 'sfp') !== false || stripos($p.media|default:'', 'fiber') !== false || stripos($p.media|default:'', 'combo') !== false)}
                                 <button type="button"
-                                    class="epon-fp-port {if $is_up}is-up{else}is-down{/if}"
+                                    class="simpleolt-fp-port {if $is_up}is-up{else}is-down{/if}"
                                     data-port="{$p|@json_encode|escape}"
                                     aria-label="{$p.port|escape} {if $is_up}Up{else}Down{/if}">
                                     {if $is_sfp}
-                                        <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
+                                        <svg class="simpleolt-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
                                             <rect x="2" y="2" width="24" height="18" rx="2" fill="#0d1117" stroke="{if $is_up}#3fb950{else}#6e7681{/if}" stroke-width="1.5"/>
                                             <rect x="5" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                             <rect x="15" y="6" width="8" height="10" rx="1" fill="#161b22" stroke="#6e7681" stroke-width="1"/>
                                             <rect x="8" y="3" width="12" height="2" rx="1" fill="{if $is_up}#3fb950{else}#6e7681{/if}"/>
                                         </svg>
                                     {else}
-                                        <svg class="epon-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
+                                        <svg class="simpleolt-fp-jack" viewBox="0 0 28 22" fill="none" aria-hidden="true">
                                             <path d="M4 3h20v13h-4v3H8v-3H4V3z" fill="#0d1117" stroke="{if $is_up}#3fb950{else}#6e7681{/if}" stroke-width="1.5" stroke-linejoin="round"/>
                                             <rect x="8" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
                                             <rect x="11" y="5" width="1.5" height="5" fill="{if $is_up}#d29922{else}#6e7681{/if}"/>
@@ -94,7 +94,7 @@
                                             <rect x="10" y="15" width="8" height="2.5" rx="0.5" fill="{if $is_up}#3fb950{else}#484f58{/if}"/>
                                         </svg>
                                     {/if}
-                                    <span class="epon-fp-port-name epon-mono">{$p.port|escape}</span>
+                                    <span class="simpleolt-fp-port-name simpleolt-mono">{$p.port|escape}</span>
                                 </button>
                             {/if}
                         {/foreach}
@@ -109,22 +109,22 @@
     {/if}
 </div>
 
-<div id="epon-port-panel" style="display:none;">
+<div id="simpleolt-port-panel" style="display:none;">
     <div class="row">
         <div class="col-md-5">
             <div class="box box-default">
                 <div class="box-header with-border">
-                    <h3 class="box-title epon-mono" id="epon-port-panel-title">{Lang::T('Port Details')}</h3>
+                    <h3 class="box-title simpleolt-mono" id="simpleolt-port-panel-title">{Lang::T('Port Details')}</h3>
                     <div class="box-tools pull-right">
-                        <button type="button" class="btn btn-xs btn-primary epon-btn-icon" id="epon-port-refresh-btn">
+                        <button type="button" class="btn btn-xs btn-primary simpleolt-btn-icon" id="simpleolt-port-refresh-btn">
                             <i class="fa fa-refresh" aria-hidden="true"></i>{Lang::T('Refresh')}
                         </button>
-                        <button type="button" class="btn btn-xs btn-default" id="epon-port-close-btn" aria-label="{Lang::T('Close')}">
+                        <button type="button" class="btn btn-xs btn-default" id="simpleolt-port-close-btn" aria-label="{Lang::T('Close')}">
                             &times;
                         </button>
                     </div>
                 </div>
-                <div class="box-body" id="epon-port-panel-body"></div>
+                <div class="box-body" id="simpleolt-port-panel-body"></div>
             </div>
         </div>
 
@@ -133,7 +133,7 @@
                 <div class="box-header with-border">
                     <h3 class="box-title">{Lang::T('Traffic History')}</h3>
                     <div class="box-tools pull-right">
-                        <div class="btn-group btn-group-xs" id="epon-hist-ranges" role="group" aria-label="{Lang::T('Range')}">
+                        <div class="btn-group btn-group-xs" id="simpleolt-hist-ranges" role="group" aria-label="{Lang::T('Range')}">
                             <button type="button" class="btn btn-primary" data-range="24h">24h</button>
                             <button type="button" class="btn btn-default" data-range="7d">7d</button>
                             <button type="button" class="btn btn-default" data-range="30d">30d</button>
@@ -145,34 +145,34 @@
                         <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
                             <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
                                 <small class="text-muted">Avg RX</small><br>
-                                <strong class="epon-num text-success" id="epon-hist-avg-rx" style="font-size:12px; white-space:nowrap;">—</strong>
+                                <strong class="simpleolt-num text-success" id="simpleolt-hist-avg-rx" style="font-size:12px; white-space:nowrap;">—</strong>
                             </div>
                         </div>
                         <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
                             <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
                                 <small class="text-muted">Peak RX</small><br>
-                                <strong class="epon-num text-success" id="epon-hist-peak-rx" style="font-size:12px; white-space:nowrap;">—</strong>
+                                <strong class="simpleolt-num text-success" id="simpleolt-hist-peak-rx" style="font-size:12px; white-space:nowrap;">—</strong>
                             </div>
                         </div>
                         <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
                             <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
                                 <small class="text-muted">Avg TX</small><br>
-                                <strong class="epon-num text-primary" id="epon-hist-avg-tx" style="font-size:12px; white-space:nowrap;">—</strong>
+                                <strong class="simpleolt-num text-primary" id="simpleolt-hist-avg-tx" style="font-size:12px; white-space:nowrap;">—</strong>
                             </div>
                         </div>
                         <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
                             <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
                                 <small class="text-muted">Peak TX</small><br>
-                                <strong class="epon-num text-primary" id="epon-hist-peak-tx" style="font-size:12px; white-space:nowrap;">—</strong>
+                                <strong class="simpleolt-num text-primary" id="simpleolt-hist-peak-tx" style="font-size:12px; white-space:nowrap;">—</strong>
                             </div>
                         </div>
                     </div>
 
-                    <div id="epon-hist-chart-wrap" style="position:relative; width:100%; overflow:hidden;">
-                        <svg id="epon-hist-svg" viewBox="0 0 800 240" style="width:100%; height:auto; display:block;" role="img" aria-label="Traffic rate chart"></svg>
-                        <div id="epon-hist-tip" style="display:none; position:absolute; pointer-events:none; background:rgba(30,41,59,0.94); color:#fff; padding:6px 9px; border-radius:4px; font-size:12px; line-height:1.4; white-space:nowrap; z-index:5;"></div>
+                    <div id="simpleolt-hist-chart-wrap" style="position:relative; width:100%; overflow:hidden;">
+                        <svg id="simpleolt-hist-svg" viewBox="0 0 800 240" style="width:100%; height:auto; display:block;" role="img" aria-label="Traffic rate chart"></svg>
+                        <div id="simpleolt-hist-tip" style="display:none; position:absolute; pointer-events:none; background:rgba(30,41,59,0.94); color:#fff; padding:6px 9px; border-radius:4px; font-size:12px; line-height:1.4; white-space:nowrap; z-index:5;"></div>
                     </div>
-                    <p class="text-right text-muted" style="margin:6px 0 0; font-size:12px;" id="epon-hist-legend"></p>
+                    <p class="text-right text-muted" style="margin:6px 0 0; font-size:12px;" id="simpleolt-hist-legend"></p>
                 </div>
             </div>
         </div>
@@ -181,7 +181,7 @@
 
 {literal}
 <style>
-.epon-fp-port.is-selected {
+.simpleolt-fp-port.is-selected {
     outline: 2px solid #3c8dbc;
     outline-offset: 2px;
     border-radius: 4px;
@@ -189,11 +189,11 @@
 </style>
 <script>
 (function () {
-    var portsJsonUrl = '{/literal}{$_url}{literal}plugin/eponmanager_ports&format=json';
-    var histJsonUrl = '{/literal}{$_url}{literal}plugin/eponmanager_ports&format=history';
-    var panel = document.getElementById('epon-port-panel');
-    var refreshBtn = document.getElementById('epon-port-refresh-btn');
-    var closeBtn = document.getElementById('epon-port-close-btn');
+    var portsJsonUrl = '{/literal}{$_url}{literal}plugin/simpleolt_ports&format=json';
+    var histJsonUrl = '{/literal}{$_url}{literal}plugin/simpleolt_ports&format=history';
+    var panel = document.getElementById('simpleolt-port-panel');
+    var refreshBtn = document.getElementById('simpleolt-port-refresh-btn');
+    var closeBtn = document.getElementById('simpleolt-port-close-btn');
     var oltSelect = document.getElementById('ports-olt-select');
     var currentOltId = oltSelect ? oltSelect.value : '';
     var currentPortName = '';
@@ -208,8 +208,8 @@
 
     function renderPortDetails(p) {
         var isUp = String(p.state || '').toLowerCase() === 'up';
-        var title = document.getElementById('epon-port-panel-title');
-        var body = document.getElementById('epon-port-panel-body');
+        var title = document.getElementById('simpleolt-port-panel-title');
+        var body = document.getElementById('simpleolt-port-panel-body');
         title.textContent = p.port || 'Port';
         var tagged = Array.isArray(p.tagged_vlans) && p.tagged_vlans.length ? p.tagged_vlans.join(', ') : '—';
         var untagged = Array.isArray(p.untagged_vlans) && p.untagged_vlans.length ? p.untagged_vlans.join(', ') : '—';
@@ -219,14 +219,14 @@
             '<tr><th>Status</th><td><strong class="' + (isUp ? 'text-green' : 'text-red') + '">' + (isUp ? 'Up' : 'Down') + '</strong></td></tr>' +
             '<tr><th>Description</th><td>' + esc(p.description) + '</td></tr>' +
             '<tr><th>Media</th><td>' + esc(p.media) + '</td></tr>' +
-            '<tr><th>Speed / Duplex</th><td class="epon-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</td></tr>' +
+            '<tr><th>Speed / Duplex</th><td class="simpleolt-num">' + esc(p.speed) + (p.duplex ? ' / ' + esc(p.duplex) : '') + '</td></tr>' +
             '<tr><th>Link Type</th><td>' + esc(p.link_type) + '</td></tr>' +
-            '<tr><th>PVID</th><td class="epon-num">' + esc(p.pvid) + '</td></tr>' +
-            '<tr><th>Tagged VLANs</th><td class="epon-num">' + esc(tagged) + '</td></tr>' +
-            '<tr><th>Untagged VLANs</th><td class="epon-num">' + esc(untagged) + '</td></tr>' +
-            '<tr><th>Live Rx / Tx</th><td class="epon-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</td></tr>' +
-            '<tr><th>Total Rx / Tx</th><td class="epon-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</td></tr>' +
-            '<tr><th>Errors (In/Out/CRC)</th><td class="epon-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</td></tr>' +
+            '<tr><th>PVID</th><td class="simpleolt-num">' + esc(p.pvid) + '</td></tr>' +
+            '<tr><th>Tagged VLANs</th><td class="simpleolt-num">' + esc(tagged) + '</td></tr>' +
+            '<tr><th>Untagged VLANs</th><td class="simpleolt-num">' + esc(untagged) + '</td></tr>' +
+            '<tr><th>Live Rx / Tx</th><td class="simpleolt-num">' + esc(p.rx_rate) + ' / ' + esc(p.tx_rate) + '</td></tr>' +
+            '<tr><th>Total Rx / Tx</th><td class="simpleolt-num">' + esc(p.rx_total) + ' / ' + esc(p.tx_total) + '</td></tr>' +
+            '<tr><th>Errors (In/Out/CRC)</th><td class="simpleolt-num">' + esc(p.input_errors) + ' / ' + esc(p.output_errors) + ' / ' + esc(p.crc_errors) + '</td></tr>' +
             '</tbody></table>';
     }
 
@@ -256,15 +256,15 @@
 
     function renderChart(points, stats, winStart, winEnd, range) {
         histPoints = points || [];
-        document.getElementById('epon-hist-avg-rx').textContent = (stats && stats.avg_rx) || '—';
-        document.getElementById('epon-hist-peak-rx').textContent = (stats && stats.peak_rx) || '—';
-        document.getElementById('epon-hist-avg-tx').textContent = (stats && stats.avg_tx) || '—';
-        document.getElementById('epon-hist-peak-tx').textContent = (stats && stats.peak_tx) || '—';
+        document.getElementById('simpleolt-hist-avg-rx').textContent = (stats && stats.avg_rx) || '—';
+        document.getElementById('simpleolt-hist-peak-rx').textContent = (stats && stats.peak_rx) || '—';
+        document.getElementById('simpleolt-hist-avg-tx').textContent = (stats && stats.avg_tx) || '—';
+        document.getElementById('simpleolt-hist-peak-tx').textContent = (stats && stats.peak_tx) || '—';
 
-        var svg = document.getElementById('epon-hist-svg');
-        var tip = document.getElementById('epon-hist-tip');
-        var wrap = document.getElementById('epon-hist-chart-wrap');
-        var legend = document.getElementById('epon-hist-legend');
+        var svg = document.getElementById('simpleolt-hist-svg');
+        var tip = document.getElementById('simpleolt-hist-tip');
+        var wrap = document.getElementById('simpleolt-hist-chart-wrap');
+        var legend = document.getElementById('simpleolt-hist-legend');
         svg.textContent = '';
         tip.style.display = 'none';
 
@@ -407,7 +407,7 @@
 
     function loadHistory() {
         if (!currentOltId || !currentPortName) return;
-        var svg = document.getElementById('epon-hist-svg');
+        var svg = document.getElementById('simpleolt-hist-svg');
         svg.textContent = '';
         svg.appendChild(svgEl('text', { x: 400, y: 120, 'text-anchor': 'middle', fill: '#777', 'font-size': 13 }, 'Loading…'));
         fetch(histJsonUrl + '&olt_id=' + encodeURIComponent(currentOltId) + '&port=' + encodeURIComponent(currentPortName) + '&range=' + encodeURIComponent(currentRange))
@@ -424,9 +424,9 @@
             });
     }
 
-    document.querySelectorAll('.epon-fp-port[data-port]').forEach(function (btn) {
+    document.querySelectorAll('.simpleolt-fp-port[data-port]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            document.querySelectorAll('.epon-fp-port.is-selected').forEach(function (b) { b.classList.remove('is-selected'); });
+            document.querySelectorAll('.simpleolt-fp-port.is-selected').forEach(function (b) { b.classList.remove('is-selected'); });
             btn.classList.add('is-selected');
             var p = {};
             try { p = JSON.parse(btn.getAttribute('data-port') || '{}'); } catch (e) {}
@@ -439,10 +439,10 @@
         });
     });
 
-    document.querySelectorAll('#epon-hist-ranges button[data-range]').forEach(function (btn) {
+    document.querySelectorAll('#simpleolt-hist-ranges button[data-range]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             currentRange = btn.getAttribute('data-range') || '24h';
-            document.querySelectorAll('#epon-hist-ranges button[data-range]').forEach(function (b) {
+            document.querySelectorAll('#simpleolt-hist-ranges button[data-range]').forEach(function (b) {
                 b.className = b === btn ? 'btn btn-primary' : 'btn btn-default';
             });
             loadHistory();
@@ -452,7 +452,7 @@
     if (closeBtn) {
         closeBtn.addEventListener('click', function () {
             panel.style.display = 'none';
-            document.querySelectorAll('.epon-fp-port.is-selected').forEach(function (b) { b.classList.remove('is-selected'); });
+            document.querySelectorAll('.simpleolt-fp-port.is-selected').forEach(function (b) { b.classList.remove('is-selected'); });
         });
     }
 
@@ -472,12 +472,12 @@
                         }
                         loadHistory();
                     } else {
-                        var body = document.getElementById('epon-port-panel-body');
+                        var body = document.getElementById('simpleolt-port-panel-body');
                         body.innerHTML = '<div class="alert alert-danger" style="margin:0">' + esc((res && res.error) || 'Failed to refresh port.') + '</div>';
                     }
                 })
                 .catch(function () {
-                    var body = document.getElementById('epon-port-panel-body');
+                    var body = document.getElementById('simpleolt-port-panel-body');
                     body.innerHTML = '<div class="alert alert-danger" style="margin:0">Request failed.</div>';
                 })
                 .finally(function () {

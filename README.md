@@ -4,7 +4,7 @@
   </a>
 </div>
 
-<h1 align="center">EPONManager</h1>
+<h1 align="center">Simple OLT</h1>
 
 <p align="center">
   <strong>EPON OLT &amp; ONU Management Plugin for PHPNuxBill Legacy</strong>
@@ -31,9 +31,9 @@
 
 ## Install
 
-Paste `https://github.com/mhmd3010/eponmanager` into **Plugin Manager** (or upload the ZIP).
+Paste `https://github.com/mhmd3010/simpleolt` into **Plugin Manager** (or upload the ZIP).
 
-Tables are created automatically when you open the plugin. Copy the cron command from **EPON Manager → Settings**.
+Tables are created automatically when you open the plugin. Copy the cron command from **Simple OLT → Settings**.
 
 ---
 

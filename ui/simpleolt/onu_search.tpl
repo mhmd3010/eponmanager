@@ -1,29 +1,29 @@
 {include file="sections/header.tpl"}
-{include file=$epon_nav_tpl}
+{include file=$simpleolt_nav_tpl}
 
 <div class="box box-primary">
     <div class="box-header with-border">
-        <h3 class="box-title">{Lang::T('ONUs')} <small class="epon-num text-muted">({$total_rows})</small></h3>
+        <h3 class="box-title">{Lang::T('ONUs')} <small class="simpleolt-num text-muted">({$total_rows})</small></h3>
     </div>
 
-    <form method="get" action="{$_url}plugin/eponmanager_onus" class="epon-filter-bar">
-        <input type="hidden" name="_route" value="plugin/eponmanager_onus">
-        <div class="form-group epon-filter-q">
-            <label for="epon-q">{Lang::T('MAC or Description')}</label>
-            <input id="epon-q" type="text" name="q" value="{$q|escape}" class="form-control epon-mono" placeholder="aabb, aa:bb:cc, or name" autocomplete="off">
+    <form method="get" action="{$_url}plugin/simpleolt_onus" class="simpleolt-filter-bar">
+        <input type="hidden" name="_route" value="plugin/simpleolt_onus">
+        <div class="form-group simpleolt-filter-q">
+            <label for="simpleolt-q">{Lang::T('MAC or Description')}</label>
+            <input id="simpleolt-q" type="text" name="q" value="{$q|escape}" class="form-control simpleolt-mono" placeholder="aabb, aa:bb:cc, or name" autocomplete="off">
         </div>
-        <div class="form-group epon-filter-select">
-            <label for="epon-olt">{Lang::T('OLT')}</label>
-            <select id="epon-olt" name="olt_id" class="form-control">
+        <div class="form-group simpleolt-filter-select">
+            <label for="simpleolt-olt">{Lang::T('OLT')}</label>
+            <select id="simpleolt-olt" name="olt_id" class="form-control">
                 <option value="0">{Lang::T('All OLTs')}</option>
                 {foreach $olts as $o}
                     <option value="{$o.id}" {if $olt_filter eq $o.id}selected{/if}>{$o.name|escape}</option>
                 {/foreach}
             </select>
         </div>
-        <div class="form-group epon-filter-select">
-            <label for="epon-pon">{Lang::T('PON')}</label>
-            <select id="epon-pon" name="pon" class="form-control">
+        <div class="form-group simpleolt-filter-select">
+            <label for="simpleolt-pon">{Lang::T('PON')}</label>
+            <select id="simpleolt-pon" name="pon" class="form-control">
                 <option value="0">{Lang::T('All PONs')}</option>
                 {foreach $pon_options as $po}
                     <option value="{$po.pon}" data-olt="{$po.olt_id}" {if $pon_filter eq $po.pon}selected{/if}>
@@ -32,23 +32,23 @@
                 {/foreach}
             </select>
         </div>
-        <div class="form-group epon-filter-select">
-            <label for="epon-status">{Lang::T('Status')}</label>
-            <select id="epon-status" name="status" class="form-control">
+        <div class="form-group simpleolt-filter-select">
+            <label for="simpleolt-status">{Lang::T('Status')}</label>
+            <select id="simpleolt-status" name="status" class="form-control">
                 <option value="">{Lang::T('All')}</option>
                 <option value="online" {if $status_filter eq 'online'}selected{/if}>{Lang::T('Online')}</option>
                 <option value="offline" {if $status_filter eq 'offline'}selected{/if}>{Lang::T('Offline')}</option>
             </select>
         </div>
-        <div class="form-group epon-filter-action">
-            <button type="submit" class="btn btn-primary btn-sm epon-btn-icon">
+        <div class="form-group simpleolt-filter-action">
+            <button type="submit" class="btn btn-primary btn-sm simpleolt-btn-icon">
                 <i class="fa fa-search" aria-hidden="true"></i>{Lang::T('Search')}
             </button>
         </div>
     </form>
 
     <div class="box-body table-responsive no-padding">
-        <table class="table table-bordered table-hover table-striped table-condensed epon-table">
+        <table class="table table-bordered table-hover table-striped table-condensed simpleolt-table">
             <thead>
                 <tr>
                     <th>{Lang::T('ONU ID')}</th>
@@ -57,17 +57,17 @@
                     <th>{Lang::T('Status')}</th>
                     <th class="text-right">{Lang::T('Distance')}</th>
                     <th class="text-right">{Lang::T('Uptime')}</th>
-                    <th class="text-right epon-col-fit">{Lang::T('Action')}</th>
+                    <th class="text-right simpleolt-col-fit">{Lang::T('Action')}</th>
                 </tr>
             </thead>
             <tbody>
                 {foreach $onus as $row}
-                    <tr data-href="{$_url}plugin/eponmanager_onu&id={$row.id}" style="cursor:pointer">
-                        <td class="epon-num">
+                    <tr data-href="{$_url}plugin/simpleolt_onu&id={$row.id}" style="cursor:pointer">
+                        <td class="simpleolt-num">
                             <strong>{$row.olt_name|escape}</strong> <span class="text-muted">· PON {$row.pon}:{$row.onu_id}</span>
                         </td>
                         <td>{$row.description|default:'—'|escape}</td>
-                        <td class="epon-mono">{$row.mac|escape}</td>
+                        <td class="simpleolt-mono">{$row.mac|escape}</td>
                         <td>
                             {if $row.status eq 'online'}
                                 <strong class="text-green">Online</strong>
@@ -75,10 +75,10 @@
                                 <strong class="text-red">Offline</strong>
                             {/if}
                         </td>
-                        <td class="text-right epon-num">{$row.distance_m} m</td>
-                        <td class="text-right epon-num text-muted">{$row.uptime_human}</td>
-                        <td class="text-right epon-col-fit">
-                            <a href="{$_url}plugin/eponmanager_onu&id={$row.id}" class="btn btn-xs btn-default">{Lang::T('Details')}</a>
+                        <td class="text-right simpleolt-num">{$row.distance_m} m</td>
+                        <td class="text-right simpleolt-num text-muted">{$row.uptime_human}</td>
+                        <td class="text-right simpleolt-col-fit">
+                            <a href="{$_url}plugin/simpleolt_onu&id={$row.id}" class="btn btn-xs btn-default">{Lang::T('Details')}</a>
                         </td>
                     </tr>
                 {foreachelse}
@@ -98,8 +98,8 @@
 {literal}
 <script>
 (function () {
-    var oltSelect = document.getElementById('epon-olt');
-    var ponSelect = document.getElementById('epon-pon');
+    var oltSelect = document.getElementById('simpleolt-olt');
+    var ponSelect = document.getElementById('simpleolt-pon');
     if (!oltSelect || !ponSelect) return;
 
     var allOptions = Array.prototype.slice.call(ponSelect.querySelectorAll('option[data-olt]')).map(function (opt) {

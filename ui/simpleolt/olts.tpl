@@ -1,5 +1,5 @@
 {include file="sections/header.tpl"}
-{include file=$epon_nav_tpl}
+{include file=$simpleolt_nav_tpl}
 
 <div class="row">
     <div class="col-md-8">
@@ -20,7 +20,7 @@
                         {foreach $olts as $o}
                             <tr>
                                 <td><strong>{$o.name|escape}</strong><br><small class="text-muted">{$o.username|escape}</small></td>
-                                <td class="epon-mono">{$o.host|escape}:{$o.port}</td>
+                                <td class="simpleolt-mono">{$o.host|escape}:{$o.port}</td>
                                 <td>{$o.model|default:'—'|escape}</td>
                                 <td>
                                     {if $o.status eq 'ok'}<span class="label label-success">OK</span>
@@ -29,7 +29,7 @@
                                 </td>
                                 <td class="text-right" style="white-space:nowrap">
                                     <button type="button"
-                                        class="btn btn-xs btn-info epon-edit-olt"
+                                        class="btn btn-xs btn-info simpleolt-edit-olt"
                                         data-id="{$o.id}"
                                         data-name="{$o.name|escape}"
                                         data-host="{$o.host|escape}"
@@ -37,14 +37,14 @@
                                         data-username="{$o.username|escape}">
                                         {Lang::T('Edit')}
                                     </button>
-                                    <form method="post" action="{$_url}plugin/eponmanager_olts" style="display:inline">
-                                        <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                                    <form method="post" action="{$_url}plugin/simpleolt_olts" style="display:inline">
+                                        <input type="hidden" name="csrf_token" value="{$simpleolt_csrf}">
                                         <input type="hidden" name="action" value="test">
                                         <input type="hidden" name="id" value="{$o.id}">
                                         <button type="submit" class="btn btn-xs btn-default">{Lang::T('Test')}</button>
                                     </form>
-                                    <form method="post" action="{$_url}plugin/eponmanager_olts" style="display:inline">
-                                        <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+                                    <form method="post" action="{$_url}plugin/simpleolt_olts" style="display:inline">
+                                        <input type="hidden" name="csrf_token" value="{$simpleolt_csrf}">
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="{$o.id}">
                                         <button type="submit" class="btn btn-xs btn-danger" onclick="return confirm('Delete this OLT and its configuration?');">
@@ -66,8 +66,8 @@
     <div class="col-md-4">
         <div class="box box-success" id="olt-form-box">
             <div class="box-header with-border"><h3 class="box-title" id="olt-form-title">{Lang::T('Add OLT (Telnet)')}</h3></div>
-            <form method="post" action="{$_url}plugin/eponmanager_olts" id="olt-form">
-                <input type="hidden" name="csrf_token" value="{$epon_csrf}">
+            <form method="post" action="{$_url}plugin/simpleolt_olts" id="olt-form">
+                <input type="hidden" name="csrf_token" value="{$simpleolt_csrf}">
                 <input type="hidden" name="action" value="save">
                 <input type="hidden" name="id" id="olt-id" value="0">
                 <div class="box-body">
@@ -78,11 +78,11 @@
                     <div class="row">
                         <div class="col-xs-8 form-group">
                             <label for="olt-host">{Lang::T('Host / IP')}</label>
-                            <input id="olt-host" type="text" name="host" class="form-control epon-mono" required placeholder="192.168.1.10">
+                            <input id="olt-host" type="text" name="host" class="form-control simpleolt-mono" required placeholder="192.168.1.10">
                         </div>
                         <div class="col-xs-4 form-group">
                             <label for="olt-port">{Lang::T('Port')}</label>
-                            <input id="olt-port" type="number" name="port" class="form-control epon-num" value="23" min="1" max="65535" required>
+                            <input id="olt-port" type="number" name="port" class="form-control simpleolt-num" value="23" min="1" max="65535" required>
                         </div>
                     </div>
                     <div class="form-group">
@@ -92,12 +92,12 @@
                     <div class="form-group">
                         <label for="olt-pass">{Lang::T('Password')}</label>
                         <input id="olt-pass" type="password" name="password" class="form-control" required autocomplete="new-password">
-                        <p class="help-block epon-help" id="olt-pass-hint" style="display:none">{Lang::T('Leave blank to keep the current password.')}</p>
+                        <p class="help-block simpleolt-help" id="olt-pass-hint" style="display:none">{Lang::T('Leave blank to keep the current password.')}</p>
                     </div>
                     <div class="form-group">
                         <label for="olt-enable">{Lang::T('Enable Password (optional)')}</label>
                         <input id="olt-enable" type="password" name="enable_password" class="form-control" autocomplete="new-password">
-                        <p class="help-block epon-help" id="olt-enable-hint" style="display:none">{Lang::T('Leave blank to keep the current enable password.')}</p>
+                        <p class="help-block simpleolt-help" id="olt-enable-hint" style="display:none">{Lang::T('Leave blank to keep the current enable password.')}</p>
                     </div>
                 </div>
                 <div class="box-footer">
@@ -143,7 +143,7 @@
         box.classList.add('box-success');
     }
 
-    document.querySelectorAll('.epon-edit-olt').forEach(function (btn) {
+    document.querySelectorAll('.simpleolt-edit-olt').forEach(function (btn) {
         btn.addEventListener('click', function () {
             idInput.value = btn.getAttribute('data-id') || '0';
             nameInput.value = btn.getAttribute('data-name') || '';

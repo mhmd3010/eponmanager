@@ -2,6 +2,12 @@
 
 Simple notes on what changed in each version of **EPONManager**.
 
+## [2.0.0] - 2026-12-26
+
+### Changed
+- Renamed plugin from **EPONManager** to **Simple OLT** (`simpleolt.php`, `ui/simpleolt/`, `simpleolt_*` routes/helpers/CSS, `SimpleOlt*` classes, `mhmd3010/simpleolt`).
+- Renamed database tables from `tbl_epon_*` to `tbl_simpleolt_*` (`DB v4`) with automatic idempotent `RENAME TABLE` migration (also copies `epon_*` config keys to `simpleolt_*`).
+
 ## [1.9.0] - 2026-12-26
 
 ### Changed & Removed
