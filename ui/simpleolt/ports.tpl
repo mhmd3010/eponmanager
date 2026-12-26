@@ -141,7 +141,7 @@
                     </div>
                 </div>
                 <div class="box-body">
-                    <div class="row text-center" style="margin-bottom:10px;">
+                    <div class="row text-center" style="margin-bottom:10px; margin-left:-6px; margin-right:-6px;">
                         <div class="col-xs-6 col-sm-3" style="padding-left:6px; padding-right:6px;">
                             <div class="well well-sm" style="margin-bottom:6px; padding:8px 4px;">
                                 <small class="text-muted">Avg RX</small><br>
@@ -268,9 +268,13 @@
         svg.textContent = '';
         tip.style.display = 'none';
 
-        var W = 800, H = 240;
-        var padL = 82, padR = 22, padT = 16, padB = 32;
+        var isNarrow = wrap && wrap.clientWidth > 0 && wrap.clientWidth < 500;
+        var W = isNarrow ? 420 : 800, H = isNarrow ? 220 : 240;
+        var padL = isNarrow ? 74 : 82, padR = isNarrow ? 18 : 22, padT = 16, padB = isNarrow ? 30 : 32;
+        var fontSize = isNarrow ? 12 : 11;
+        var strokeW = isNarrow ? 2.2 : 2;
         var plotW = W - padL - padR, plotH = H - padT - padB;
+        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
 
         var valid = histPoints.filter(function (p) { return p.rx_bps !== null || p.tx_bps !== null; });
         if (!valid.length) {
@@ -304,14 +308,14 @@
             var val = (maxV / 4) * g;
             var gy = yAt(val);
             svg.appendChild(svgEl('line', { x1: padL, y1: gy, x2: W - padR, y2: gy, stroke: '#e5e7eb', 'stroke-width': 1 }));
-            svg.appendChild(svgEl('text', { x: padL - 6, y: gy + 4, 'text-anchor': 'end', fill: '#6b7280', 'font-size': 11 }, fmtRate(val)));
+            svg.appendChild(svgEl('text', { x: padL - 6, y: gy + 4, 'text-anchor': 'end', fill: '#6b7280', 'font-size': fontSize }, fmtRate(val)));
         }
 
-        var xSteps = 5;
+        var xSteps = isNarrow ? 3 : 5;
         for (var s = 0; s <= xSteps; s++) {
             var tsTick = wStart + (s / xSteps) * span;
             var txTick = padL + (s / xSteps) * plotW;
-            svg.appendChild(svgEl('text', { x: txTick, y: H - 10, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': 11 }, fmtTick(tsTick, range || currentRange)));
+            svg.appendChild(svgEl('text', { x: txTick, y: H - 10, 'text-anchor': 'middle', fill: '#6b7280', 'font-size': fontSize }, fmtTick(tsTick, range || currentRange)));
         }
 
         function buildPath(key) {
@@ -327,8 +331,8 @@
 
         var rxD = buildPath('rx_bps');
         var txD = buildPath('tx_bps');
-        if (rxD) svg.appendChild(svgEl('path', { d: rxD, fill: 'none', stroke: '#00a65a', 'stroke-width': 2 }));
-        if (txD) svg.appendChild(svgEl('path', { d: txD, fill: 'none', stroke: '#3c8dbc', 'stroke-width': 2 }));
+        if (rxD) svg.appendChild(svgEl('path', { d: rxD, fill: 'none', stroke: '#00a65a', 'stroke-width': strokeW }));
+        if (txD) svg.appendChild(svgEl('path', { d: txD, fill: 'none', stroke: '#3c8dbc', 'stroke-width': strokeW }));
 
         var cross = svgEl('line', { x1: 0, y1: padT, x2: 0, y2: padT + plotH, stroke: '#9ca3af', 'stroke-width': 1, 'stroke-dasharray': '3,3', visibility: 'hidden' });
         var dotRx = svgEl('circle', { r: 4, fill: '#00a65a', stroke: '#fff', 'stroke-width': 1.5, visibility: 'hidden' });

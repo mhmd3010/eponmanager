@@ -1,6 +1,13 @@
 # Changelog
 
-Simple notes on what changed in each version of **EPONManager**.
+Simple notes on what changed in each version of **Simple OLT**.
+
+## [2.0.1] - 2026-12-26
+
+### Added & Changed
+- Added monochrome B&W (`currentColor` cutout) OLT SVG icon (`ui/simpleolt/icon.svg`) and injected it into the **Simple OLT** sidebar menu item.
+- Removed the 1-time `tbl_epon_*` → `tbl_simpleolt_*` migration block now that `tbl_simpleolt_*` is active.
+- Show a friendly **You're on the latest version** message instead of an error when **Check for Updates** gets `HTTP 404`.
 
 ## [2.0.0] - 2026-12-26
 

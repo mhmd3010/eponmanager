@@ -15,7 +15,7 @@ if (defined('SIMPLEOLT_VERSION')) {
     return;
 }
 
-define('SIMPLEOLT_VERSION', '2.0.0');
+define('SIMPLEOLT_VERSION', '2.0.1');
 define('SIMPLEOLT_DB_VERSION', 4);
 define('SIMPLEOLT_PER_PAGE', 10);
 define('SIMPLEOLT_PLUGIN_DIR', __DIR__);
@@ -36,35 +36,6 @@ function simpleolt_migrate_schema(bool $force = false): void
     }
 
     $pdo = ORM::get_db();
-
-    // Idempotent rename from legacy EPONManager tables (tbl_epon_* -> tbl_simpleolt_*).
-    $legacyTables = [
-        'tbl_epon_olts' => 'tbl_simpleolt_olts',
-        'tbl_epon_isps' => 'tbl_simpleolt_isps',
-        'tbl_epon_onus' => 'tbl_simpleolt_onus',
-        'tbl_epon_onu_metrics' => 'tbl_simpleolt_onu_metrics',
-        'tbl_epon_onu_alert_state' => 'tbl_simpleolt_onu_alert_state',
-        'tbl_epon_events' => 'tbl_simpleolt_events',
-        'tbl_epon_sync_runs' => 'tbl_simpleolt_sync_runs',
-        'tbl_epon_audit_log' => 'tbl_simpleolt_audit_log',
-        'tbl_epon_port_history' => 'tbl_simpleolt_port_history',
-    ];
-    foreach ($legacyTables as $oldTbl => $newTbl) {
-        $oldExists = (bool) $pdo->query("SHOW TABLES LIKE '{$oldTbl}'")->fetchColumn();
-        $newExists = (bool) $pdo->query("SHOW TABLES LIKE '{$newTbl}'")->fetchColumn();
-        if ($oldExists && !$newExists) {
-            $pdo->exec("RENAME TABLE `{$oldTbl}` TO `{$newTbl}`");
-        }
-    }
-    $legacyCfg = $pdo->query("SELECT setting, value FROM tbl_appconfig WHERE setting LIKE 'epon\\_%'")->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($legacyCfg as $row) {
-        $newKey = 'simpleolt_' . substr((string) $row['setting'], 5);
-        if (!isset($config[$newKey]) && $newKey !== 'simpleolt_db_version') {
-            simpleolt_set_config($newKey, (string) $row['value']);
-            $config[$newKey] = (string) $row['value'];
-        }
-    }
-
     $ddl = [
         "CREATE TABLE IF NOT EXISTS tbl_simpleolt_olts (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -548,9 +519,17 @@ function simpleolt_check_update(bool $force = false): array
                     $error = 'Could not read remote version';
                 }
             }
+        } elseif ($res['error'] === 'HTTP 404') {
+            $latest = SIMPLEOLT_VERSION;
+            simpleolt_set_config('simpleolt_latest_version', $latest);
+            simpleolt_set_config('simpleolt_update_checked_at', (string) $now);
+            $config['simpleolt_latest_version'] = $latest;
+            $config['simpleolt_update_checked_at'] = (string) $now;
+            $ok = true;
+            $error = null;
         } else {
             $ok = false;
-            $error = $res['error'];
+            $error = $res['error'] ?? 'Check failed.';
         }
 
         if (class_exists('ORM')) {
@@ -3847,12 +3826,12 @@ function simpleolt_update_check(): void
     simpleolt_boot_ui(Lang::T('Update Check'), 'settings', true);
     $info = simpleolt_check_update(true);
     if (!$info['ok']) {
-        r2(simpleolt_url('plugin/simpleolt_settings'), 'e', simpleolt_toast_text("Could not check for updates: {$info['error']}"));
+        r2(simpleolt_url('plugin/simpleolt_settings'), 'e', simpleolt_toast_text((string) ($info['error'] ?: 'Check failed.')));
         return;
     }
     $msg = $info['available']
         ? "Update available: v{$info['latest']} (current v{$info['current']})."
-        : "Simple OLT is up to date (v{$info['current']}).";
+        : "You're on the latest version (v{$info['current']}).";
     r2(simpleolt_url('plugin/simpleolt_settings'), 's', $msg);
 }
 
@@ -3866,7 +3845,7 @@ if (function_exists('register_menu')) {
         true,
         'simpleolt',
         'AFTER_MESSAGE',
-        'ion ion-network',
+        'ion ion-network simpleolt-menu-icon',
         '',
         'info',
         ['SuperAdmin', 'Admin', 'Support', 'Report']

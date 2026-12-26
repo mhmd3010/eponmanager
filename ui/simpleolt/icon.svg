@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
+  <defs>
+    <mask id="simpleolt-ports-cutout">
+      <rect x="0" y="0" width="1024" height="1024" fill="#fff"/>
+      <path d="M128 456h136q16 0 16 16v128q0 16-16 16h-24v32H152v-32H128q-16 0-16-16v-128q0-16 16-16zm208 0h136q16 0 16 16v128q0 16-16 16h-24v32h-88v-32h-24q-16 0-16-16v-128q0-16 16-16zm216 0h136q16 0 16 16v128q0 16-16 16h-24v32h-88v-32h-24q-16 0-16-16v-128q0-16 16-16zm216 0h136q16 0 16 16v128q0 16-16 16h-24v32h-88v-32h-24q-16 0-16-16v-128q0-16 16-16z" fill="#000"/>
+      <circle cx="196" cy="384" r="24" fill="#000"/>
+      <circle cx="404" cy="384" r="24" fill="#000"/>
+      <circle cx="620" cy="384" r="24" fill="#000"/>
+      <circle cx="836" cy="384" r="24" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="48" y="288" width="928" height="448" rx="56" ry="56" fill="currentColor" mask="url(#simpleolt-ports-cutout)"/>
+</svg>
